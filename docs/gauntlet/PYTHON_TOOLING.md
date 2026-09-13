@@ -80,3 +80,24 @@ semantic similarity changes.
 | Diagram reasoning (graph model → IR → DOT/Mermaid) | A/B | Defer | Kroki pipeline + repair already strong; revisit only if evals surface accuracy gaps. |
 | Research dedup/contradiction engine | A | Defer | Search volume doesn't yet justify it; revisit with real Live-mode usage data. |
 | Runtime Python Worker (Lane C) | C | Reject now | No capability gap Pyodide solves better than existing TS/Workers AI path. |
+
+## Program closure (PY-14-equivalent) — 2026-09-03
+
+**Terminal outcome: KEEP — Outcome A.** Lane A/B retained and strengthened (RAG eval
+harness, UNIT-01, FIXED); Lane C (runtime Cloudflare Python Worker / an `analyze_data`
+model tool) rejected — no capability gap exists that TypeScript + Workers AI does not
+already cover, and no runtime need has been demonstrated.
+
+- Evidence: opportunity matrix above; `docs/gauntlet/FINDINGS.md` F-01–F-06 all FIXED.
+- Re-verified 2026-09-03 (fresh run, not cited from old docs): `npm test` → 51 files /
+  338 pass; `uv run pytest python/tests` → 9/9 pass; `main` HEAD `476c4d9` ==
+  `origin/main`, clean tree.
+- Sunk cost is not evidence: this closure re-confirms the 2026-08-23 opportunity
+  matrix's conclusion rather than revisiting it, because no new evidence for runtime
+  Python has appeared since.
+- Deferred (not rejected, not scheduled): code-graph analytics over
+  `graphify-out/graph.json` (needs a named consumer first), batch documentation-gap
+  analysis (superseded by interactive Map Coverage for now).
+- Next dependency-ready unit in this program: none. Project focus has moved to the
+  client pilot (`docs/CLIENT_DEPLOYMENT_KIT.md`); do not restart this program without
+  new evidence of an actual capability gap.
