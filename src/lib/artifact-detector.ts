@@ -23,31 +23,31 @@ function resolveType(raw: string, code: string): ArtifactType | null {
 }
 
 export function detectAllArtifacts(text: string, streamArtifacts: Artifact[]): { artifacts: Artifact[]; cleanText: string } {
-  if (text.length < 50 && streamArtifacts.length === 0) {
-    return { artifacts: [], cleanText: text.trim() };
-  }
-
   const found: RawArtifact[] = [];
   let clean = text;
 
+  const artifactOpenRe = /<\w*rtifact\b/gi;
+  const artifactCloseRe = /<\/\w*rtifact\s*>/i;
   let searchFrom = 0;
-  while (true) {
-    const openStart = clean.indexOf('<artifact', searchFrom);
-    if (openStart === -1) break;
+  while (searchFrom < clean.length) {
+    artifactOpenRe.lastIndex = searchFrom;
+    const openMatch = artifactOpenRe.exec(clean);
+    if (!openMatch) break;
+    const openStart = openMatch.index;
     const openEnd = clean.indexOf('>', openStart);
     if (openEnd === -1) break;
     const openTag = clean.slice(openStart, openEnd + 1);
     const typeMatch = openTag.match(/\btype\s*=\s*"([\w-]+)"/i);
     const titleMatch = openTag.match(/\btitle\s*=\s*"([^"]*)"/i);
     const title = titleMatch ? titleMatch[1] : null;
-    const closeTag = `</artifact>`;
-    const closeIdx = clean.indexOf(closeTag, openEnd);
-    if (closeIdx === -1) { searchFrom = openEnd + 1; continue; }
+    const closeMatch = artifactCloseRe.exec(clean.slice(openEnd + 1));
+    if (!closeMatch) { searchFrom = openEnd + 1; continue; }
+    const closeIdx = openEnd + 1 + closeMatch.index;
     const code = clean.slice(openEnd + 1, closeIdx).trim();
     const type = typeMatch && code ? resolveType(typeMatch[1], code) : null;
     if (type && code) {
       found.push({ type, title: title || getDefaultArtifactTitle(type), code, confidence: 'tag' });
-      clean = clean.slice(0, openStart) + clean.slice(closeIdx + closeTag.length);
+      clean = clean.slice(0, openStart) + clean.slice(closeIdx + closeMatch[0].length);
       searchFrom = openStart;
     } else {
       searchFrom = openEnd + 1;
@@ -78,7 +78,7 @@ export function detectAllArtifacts(text: string, streamArtifacts: Artifact[]): {
     }
   }
 
-  clean = clean.replace(/<\/?artifact[^>]*>/gi, '');
+  clean = clean.replace(/<\/?\w*rtifact\b[^>]*>/gi, '');
 
   if (streamArtifacts.length > 0) {
     for (const sa of streamArtifacts) {
