@@ -168,7 +168,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | TARGET | Append the notice to the live string, or replace only the previous notice. A dropped stream keeps the live text and falls back to the checkpoint only when that text is empty. |
 | HYPOTHESIS | The checkpoint is the recovery copy for a dropped socket, not the source of truth while the stream is still open. |
 | EXPERIMENT | `src/tests/stream-progress-notice.test.ts`. |
-| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. After both paths used the live string, the full suite passed: 437 tests, 20.92s. No browser sample of a stream that lasts past 10s or drops mid-reply. |
+| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. The 30s switch assertion then failed while that timer still wrote `(checkpointContent \|\| messages[msgIdx].content)` before aborting and deleting the message. The switch notice now goes on the live string. No browser sample of a stream that lasts past 10s or drops mid-reply. |
 | NEXT ACTION | Keep the live-string contract. Do not mark CONTROLLED without a slow-stream sample. |
 | ROLLBACK | Restore the two `checkpointContent` assignments in the 10s and 20s timers. |
 
@@ -176,7 +176,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 | Metric | Value |
 |---|---|
-| Unit tests | 438 passed / 61 files, 20.85s, exit 0 |
+| Unit tests | 438 passed / 61 files, 21.17s, exit 0 |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
@@ -197,5 +197,5 @@ Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a s
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
 - Deploy runs `37090436040` and `37091146932` refresh every non-empty GitHub Pages secret, not only Gemini, then redeploy `origin/main`.
-- The 30s slow-provider switch still reads `checkpointContent` and then deletes that assistant message before retrying.
+- The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
