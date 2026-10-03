@@ -21,6 +21,10 @@ describe('artifact iframe sandboxing', () => {
     expect(contract).toContain('sandbox="allow-scripts allow-downloads"');
     expect(contract).toContain("src: '/diagrams/techwriter-architecture.html'");
     expect(contract).not.toContain('allow-same-origin');
+    const panel = source('src/components/ArtifactPanel.svelte');
+    const archifyBranch = panel.slice(panel.indexOf("artifact.type === 'html' || artifact.type === 'react' || artifact.type === 'archify'"), panel.indexOf('{:else if isDiagram}'));
+    expect(archifyBranch).toContain('artifact-preview-frame');
+    expect(archifyBranch).not.toContain('diagram-zoom-wrapper');
   });
 
   it('does not load a third-party app runtime for artifact previews', () => {

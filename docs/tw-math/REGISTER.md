@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. `origin/main` is `8b800ef`, deployed as `https://ac360b13.tw-bot.pages.dev` by run `37097642698`. This branch is still not pushed. JEV and Archify edits remain uncommitted.
+Updated 2026-10-03 on branch `codex/archify-integration`. `origin/main` is `8b800ef`, deployed as `https://ac360b13.tw-bot.pages.dev` by run `37097642698`. This branch is still not pushed. JEV review is committed on this branch only. Production does not serve it. Archify stays a build-time tool; its previews stay in the sandboxed frame.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -36,13 +36,14 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | HEAD | Local feature branch, not pushed. `origin/main` is `8b800ef`. |
 | Branch | `codex/archify-integration` |
 | Local `main` | Not the deployed branch. Production is `origin/main` at `8b800ef`. |
-| Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
+| Pre-existing dirty tree | Unrelated dirt was held aside for the integration commit: Windows `package.json` `dev` script, `zen-router.ts`, `renderer-loader.ts`, `prompts.ts`, `markdown.ts` while git treats it as binary, and the experimental normalizer pile. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
 | After parser contract `2ce6f1a` | `npm test`: 59 files, 419 passed, 17.77s, exit 0 |
 | After failure stages | `npm test`: 60 files, 432 passed, 17.89s, exit 0 |
 | After nested close depth | `npm test`: 60 files, 434 passed, 28.35s, exit 0 |
 | After slow-stream notices | `npm test`: 61 files, 437 passed, 20.92s, exit 0 |
+| After JEV integration, unrelated dirt held aside | `npm test`: 62 files, 440 passed, exit 0. `npm run archify:check` checked five static diagrams. |
 
 Serving path, confirmed from code:
 
@@ -189,7 +190,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-Production at `8b800ef` keeps the us-east Gemini egress and now hides Kroki response bodies. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
+Production at `8b800ef` keeps the us-east Gemini egress and now hides Kroki response bodies. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV is on this feature branch and is not what production serves. The requested follow-on is PDF and image download for every generated diagram. The next measurement after that is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
@@ -203,12 +204,12 @@ Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a s
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: `origin/main` `8b800ef`; local feature branch not pushed
-CURRENT_BRANCH: `codex/archify-integration`
-LAST_SESSION_RESULT: Resumed the math program only. Production Kroki syntax errors now return a stable sentence. JEV and Archify were not integrated.
+CURRENT_HEAD: JEV integration commit, parent `7ea2e6d`; `origin/main` `8b800ef`
+CURRENT_BRANCH: `codex/archify-integration` (not pushed)
+LAST_SESSION_RESULT: JEV review is committed on this branch. Deterministic document checks stay synchronous. `/api/judge` is non-blocking and falls back when the OpenRouter key is missing, `JEV_ENABLED` is `false`, or the call fails. Health reports key presence only. Archify previews stay outside diagram zoom. The parenthesis quote from `origin/main` `357a2fa` is now `7ea2e6d` here. Production does not serve this commit.
 PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
 ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR
-NEXT_TASK: Sample one live slow stream. Do not probe Gemini, integrate JEV or Archify unless asked again, tune RAG, or start a diagram IR.
-NEXT_SESSION_BOOT_INSTRUCTION: Read this register, confirm `origin/main` is `8b800ef` and the Gemini endpoint is the us-east worker. Do not stage Archify/JEV files, `src/lib/zen-router.ts`, or `src/lib/markdown.ts` while it shows as binary.
+NEXT_TASK: Add PDF and image download for every generated diagram. Then sample one live slow stream. Do not probe Gemini, tune RAG, start a diagram IR, or deploy this branch.
+NEXT_SESSION_BOOT_INSTRUCTION: Read this register. Confirm `origin/main` is `8b800ef` and the Gemini endpoint is the us-east worker. Leave `src/lib/zen-router.ts`, `src/lib/renderer-loader.ts`, `src/lib/prompts.ts`, and `src/lib/markdown.ts` unstaged. Do not restore a desktop key read.
 LAST_UPDATED: 2026-10-03

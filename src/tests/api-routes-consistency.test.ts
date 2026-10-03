@@ -16,6 +16,7 @@ const apiFiles = [
   'tool-graph-lookup.ts',
   'webhook-export.ts',
   'stats.ts',
+  'judge.ts',
 ];
 
 describe('API route response consistency', () => {

@@ -58,6 +58,9 @@ describe('document review tool UI boundary', () => {
     expect(island).toContain('coverageMap={toolCoverageMap}');
     expect(island).toContain('codeAreaExplanation={toolCodeAreaExplanation}');
     expect(island).toContain("fetch('/api/tool-graph-lookup'");
+    expect(island).toContain("fetch('/api/judge'");
+    expect(island).toContain('auditResult={toolAuditResult}');
+    expect(island).toContain('toolAuditResult = null');
   });
 
   it('clears document tool memory on remove, new chat, and clear chat paths', () => {

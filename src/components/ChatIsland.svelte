@@ -233,6 +233,9 @@
   let toolCodeAreaExplanation = $state<CodeAreaExplanationResult | null>(null);
   let toolCodeAreaLoading = $state(false);
   let toolCodeAreaError = $state('');
+  let toolAuditResult = $state<{ quality?: { score: number; decision: string; recommendations?: string[] }; classification?: { docType?: string }; audience?: { primaryAudience?: string; technicalDepth?: string } } | null>(null);
+  let toolAuditLoading = $state(false);
+  let toolAuditError = $state('');
 
   type ChatState = 'idle' | 'loading' | 'streaming' | 'aborting';
   let chatState: ChatState = $state('idle');
@@ -461,6 +464,9 @@
     toolCodeAreaExplanation = null;
     toolCodeAreaLoading = false;
     toolCodeAreaError = '';
+    toolAuditResult = null;
+    toolAuditLoading = false;
+    toolAuditError = '';
   }
 
   function hasActiveConversationContent() {
@@ -571,9 +577,38 @@
 
   function runDocumentReview(terminology: TerminologyRule[]) {
     if (!toolDocument) return;
-    toolFindings = reviewDocument(toolDocument.text, terminology);
-    toolOpenApiSummary = summarizeOpenApiOperations(toolDocument.text);
+    const text = toolDocument.text;
+    toolFindings = reviewDocument(text, terminology);
+    toolOpenApiSummary = summarizeOpenApiOperations(text);
     toolReviewRun = true;
+    toolAuditResult = null;
+    toolAuditError = '';
+    toolAuditLoading = true;
+    void (async () => {
+      try {
+        const response = await fetch('/api/judge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'review', content: text }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          toolAuditResult = null;
+          toolAuditError = 'Quality review is unavailable. Deterministic checks are still shown.';
+          return;
+        }
+        toolAuditResult = {
+          quality: payload.quality,
+          classification: payload.classification,
+          audience: payload.audience,
+        };
+      } catch {
+        toolAuditResult = null;
+        toolAuditError = 'Quality review is unavailable. Deterministic checks are still shown.';
+      } finally {
+        toolAuditLoading = false;
+      }
+    })();
   }
 
   async function runGraphLookup(term: string) {
@@ -1792,6 +1827,9 @@
         codeAreaExplanation={toolCodeAreaExplanation}
         codeAreaLoading={toolCodeAreaLoading}
         codeAreaError={toolCodeAreaError}
+        auditResult={toolAuditResult}
+        auditLoading={toolAuditLoading}
+        auditError={toolAuditError}
         onLookup={runGraphLookup}
         onMapCoverage={runCoverageMap}
         onExplainCodeArea={runCodeAreaExplanation}
