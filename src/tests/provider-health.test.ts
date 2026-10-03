@@ -155,4 +155,37 @@ describe('provider health checks', () => {
     });
     expect(healthy.error).toBeUndefined();
   });
+
+  it('classifies a Gemini location block without publishing the provider body', async () => {
+    const { pingProvider, toPublicProviderHealth } = await import('../lib/provider-health');
+    const geminiProvider = {
+      id: 'gemini-flash',
+      name: 'gemini',
+      endpoint: 'https://generativelanguage.googleapis.com/v1beta',
+      model: 'gemini-2.5-flash',
+      timeoutMs: 1000,
+    };
+
+    const result = await pingProvider(geminiProvider, { GEMINI_API_KEY: 'AQ.test-key' }, {
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: {
+          code: 400,
+          message: 'User location is not supported for the API use.',
+          status: 'FAILED_PRECONDITION',
+        },
+      }), { status: 400, headers: { 'Content-Type': 'application/json' } }),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      status: 400,
+      retryable: false,
+      error: 'region_unsupported',
+    });
+
+    const published = toPublicProviderHealth(result);
+    expect(published.error).toBe('region_unsupported');
+    expect(JSON.stringify(published)).not.toContain('User location');
+    expect(JSON.stringify(published)).not.toContain('AQ.test-key');
+  });
 });
