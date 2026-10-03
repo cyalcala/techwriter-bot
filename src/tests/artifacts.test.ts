@@ -83,6 +83,27 @@ describe('artifact detection', () => {
     expect(result.cleanText).toBe('Intro  outro');
   });
 
+  it('keeps a nested artifact tag inside the outer diagram instead of closing at the first tag', () => {
+    const text = 'Start <artifact type="mermaid">graph TD\nA-->B\n<artifact type="code">const nested = true;</artifact>\nB-->C</artifact> End';
+    const result = detectAllArtifacts(text, []);
+
+    expect(result.artifacts).toHaveLength(1);
+    expect(result.artifacts[0]).toMatchObject({ type: 'mermaid' });
+    expect(result.artifacts[0].code).toContain('<artifact type="code">const nested = true;</artifact>');
+    expect(result.artifacts[0].code).toContain('B-->C');
+    expect(result.cleanText).toBe('Start  End');
+  });
+
+  it('detects two tagged artifacts in sequence', () => {
+    const text = 'A <artifact type="mermaid" title="Flow">graph TD\nA-->B</artifact> B <artifact type="code" title="Snippet">const n = 1;</artifact> C';
+    const result = detectAllArtifacts(text, []);
+
+    expect(result.artifacts).toHaveLength(2);
+    expect(result.artifacts[0]).toMatchObject({ type: 'mermaid', title: 'Flow', code: 'graph TD\nA-->B' });
+    expect(result.artifacts[1]).toMatchObject({ type: 'code', title: 'Snippet', code: 'const n = 1;' });
+    expect(result.cleanText).toBe('A  B  C');
+  });
+
   it('promotes a short fenced mermaid diagram that is under the old 50-character guard', () => {
     const text = '```mermaid\ngraph TD\nA-->B\n```';
 

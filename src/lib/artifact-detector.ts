@@ -22,12 +22,34 @@ function resolveType(raw: string, code: string): ArtifactType | null {
   return normalizeArtifactType(raw, code) ?? (INERT_LEGACY_TYPES.has(raw.trim().toLowerCase()) ? 'code' : null);
 }
 
+const ARTIFACT_BODY_TAG_RE = /<\/\w*rtifact\s*>|<\w*rtifact\b[^>]*>/gi;
+const ARTIFACT_CLOSE_RE = /<\/\w*rtifact\s*>/i;
+const ARTIFACT_NESTED_OPEN_RE = /<\w*rtifact\s+type="([\w-]+)"[^>]*\/?>/i;
+
+// The stream parser keeps inner artifact tags in the outer body by counting
+// depth. A first-close scan truncates the outer diagram at the inner tag.
+function matchingArtifactClose(source: string, from: number): { index: number; length: number } | null {
+  const tagRe = new RegExp(ARTIFACT_BODY_TAG_RE.source, 'gi');
+  tagRe.lastIndex = from;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(source)) !== null) {
+    const tag = match[0];
+    if (ARTIFACT_CLOSE_RE.test(tag)) {
+      if (depth === 0) return { index: match.index, length: tag.length };
+      depth -= 1;
+      continue;
+    }
+    if (ARTIFACT_NESTED_OPEN_RE.test(tag) && !/\/\s*>$/.test(tag)) depth += 1;
+  }
+  return null;
+}
+
 export function detectAllArtifacts(text: string, streamArtifacts: Artifact[]): { artifacts: Artifact[]; cleanText: string } {
   const found: RawArtifact[] = [];
   let clean = text;
 
   const artifactOpenRe = /<\w*rtifact\b/gi;
-  const artifactCloseRe = /<\/\w*rtifact\s*>/i;
   let searchFrom = 0;
   while (searchFrom < clean.length) {
     artifactOpenRe.lastIndex = searchFrom;
@@ -40,14 +62,13 @@ export function detectAllArtifacts(text: string, streamArtifacts: Artifact[]): {
     const typeMatch = openTag.match(/\btype\s*=\s*"([\w-]+)"/i);
     const titleMatch = openTag.match(/\btitle\s*=\s*"([^"]*)"/i);
     const title = titleMatch ? titleMatch[1] : null;
-    const closeMatch = artifactCloseRe.exec(clean.slice(openEnd + 1));
-    if (!closeMatch) { searchFrom = openEnd + 1; continue; }
-    const closeIdx = openEnd + 1 + closeMatch.index;
-    const code = clean.slice(openEnd + 1, closeIdx).trim();
+    const close = matchingArtifactClose(clean, openEnd + 1);
+    if (!close) { searchFrom = openEnd + 1; continue; }
+    const code = clean.slice(openEnd + 1, close.index).trim();
     const type = typeMatch && code ? resolveType(typeMatch[1], code) : null;
     if (type && code) {
       found.push({ type, title: title || getDefaultArtifactTitle(type), code, confidence: 'tag' });
-      clean = clean.slice(0, openStart) + clean.slice(closeIdx + closeMatch[0].length);
+      clean = clean.slice(0, openStart) + clean.slice(close.index + close.length);
       searchFrom = openStart;
     } else {
       searchFrom = openEnd + 1;
