@@ -1,7 +1,7 @@
 {
   "tool": "dump-rag-chunks",
   "chunker": "src/lib/rag-client.ts#chunkDocument",
-  "generated_at": "2026-08-22T23:06:11.482Z",
+  "generated_at": "2026-10-03T02:22:18.282Z",
   "corpora": [
     {
       "name": "release-notes-corpus",
