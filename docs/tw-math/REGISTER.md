@@ -205,7 +205,7 @@ Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a s
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: diagram image/PDF commit, parent `287253d`; `origin/main` `8b800ef`
+CURRENT_HEAD: `03fcbe0`, parent `287253d`; `origin/main` `8b800ef`
 CURRENT_BRANCH: `codex/archify-integration` (not pushed)
 LAST_SESSION_RESULT: JEV review is `f5d665d`. Diagram cards, the desktop gallery, and the mobile overlay can download a rendered SVG as PNG, SVG, or PDF. Archify is unchanged and sandboxed. Production `8b800ef` serves neither JEV nor the diagram downloads.
 PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
