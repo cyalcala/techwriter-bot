@@ -1503,8 +1503,8 @@
       if (error.name === 'AbortError') return;
       if (handleSSEDrop()) {
         console.error('[Chat]', error);
-        if (checkpointContent && !abortController?.signal.aborted) {
-          messages[msgIdx] = { ...messages[msgIdx], content: checkpointContent + '\n\n*[Connection interrupted. Send again to continue.]*' };
+        if ((messages[msgIdx]?.content || checkpointContent) && !abortController?.signal.aborted) {
+          messages[msgIdx] = { ...messages[msgIdx], content: applyStreamProgressNotice(messages[msgIdx].content || checkpointContent, '*[Connection interrupted. Send again to continue.]*') };
         } else {
           messages = [...messages, createChatMessage({ role: 'assistant', content: `Connection Error: ${error.message}` })];
         }
