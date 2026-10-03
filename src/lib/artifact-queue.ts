@@ -1,3 +1,4 @@
+import type { ArtifactFailureStage } from './artifact-failure';
 import type { Artifact } from './stream-parser';
 import type { ArtifactStatus } from './artifact-lifecycle';
 
@@ -7,6 +8,7 @@ export interface ArtifactEntry {
   ts: number;
   status?: ArtifactStatus;
   error?: string;
+  failureStage?: ArtifactFailureStage;
 }
 
 type Subscriber = (entries: ArtifactEntry[]) => void;
@@ -33,19 +35,25 @@ export function createArtifactQueue() {
     messageIdx: number,
     artifactId: string,
     replacement: Artifact,
-    meta: Partial<Pick<ArtifactEntry, 'status' | 'ts'>> & { error?: string | null } = {},
+    meta: Partial<Pick<ArtifactEntry, 'status' | 'ts' | 'failureStage'>> & { error?: string | null } = {},
   ): ArtifactEntry | null {
     let updated: ArtifactEntry | null = null;
+    const { error: metaError, ...restMeta } = meta;
     entries = entries.map(e => {
       if (e.messageIdx !== messageIdx || e.artifact.id !== artifactId) return e;
       const next: ArtifactEntry = {
         ...e,
-        ...meta,
+        ...restMeta,
         messageIdx,
         artifact: replacement,
         ts: meta.ts ?? e.ts,
       };
-      if (meta.error === null) delete next.error;
+      if (metaError === null) {
+        delete next.error;
+        delete next.failureStage;
+      } else if (metaError !== undefined) {
+        next.error = metaError;
+      }
       updated = next;
       return next;
     });

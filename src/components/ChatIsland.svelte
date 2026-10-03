@@ -11,6 +11,7 @@
   import { fixArtifactError } from '../lib/artifact-state';
   import { estimateTokens } from '../lib/token-counter';
   import { clearConversation } from '../lib/session-persist';
+  import { buildArtifactRenderEvent, classifyArtifactRenderFailure, reportArtifactRender } from '../lib/artifact-failure';
   import { createArtifactQueue, type ArtifactEntry } from '../lib/artifact-queue';
   import { extractArtifactTitle } from '../lib/artifact-lifecycle';
   import { createArtifactRegenerationPrompt, createArtifactRepairTarget, planArtifactRepairReplacement, type ArtifactRepairTarget } from '../lib/artifact-repair';
@@ -324,6 +325,7 @@
     if (!KROKI_SERVER_ONLY.has(cleanArt.type)) return;
     const pendingId = entry.artifact.id;
     const pendingMessageIdx = entry.messageIdx;
+    const renderStarted = Date.now();
 
     // One-shot server render — no retry cascade, no auto AI re-prompt
     try {
@@ -340,6 +342,13 @@
       if (res.ok) {
         const data = await res.json();
         if (data.svg) {
+          reportArtifactRender(buildArtifactRenderEvent({
+            artifactType: cleanArt.type,
+            durationMs: Date.now() - renderStarted,
+            attempt: 1,
+            httpStatus: res.status,
+            result: 'ok',
+          }));
           artifactQueue.replace(pendingMessageIdx, pendingId, { ...cleanArt, code: data.svg, type: 'svg' as any, title, placement: 'inline' }, { status: 'ready', error: null });
           const updated = artifactQueue.entries.find(e => e.messageIdx === pendingMessageIdx && e.artifact.id === pendingId);
           if (updated && activeArtifactEntry?.artifact.id === pendingId) {
@@ -352,11 +361,33 @@
       // On any error (400 syntax, 502 server, etc.) — store error on entry, don't auto-retry
       const errData = await res.json().catch(() => ({}));
       const errMsg = errData.message || errData.error || `Server returned ${res.status}`;
-      artifactQueue.replace(pendingMessageIdx, pendingId, { ...cleanArt, title }, { error: errMsg, status: 'error' });
+      const failureStage = classifyArtifactRenderFailure({
+        httpStatus: res.status,
+        apiCode: typeof errData.code === 'string' ? errData.code : undefined,
+      });
+      reportArtifactRender(buildArtifactRenderEvent({
+        stage: failureStage,
+        artifactType: cleanArt.type,
+        durationMs: Date.now() - renderStarted,
+        attempt: 1,
+        httpStatus: res.status,
+        apiCode: typeof errData.code === 'string' ? errData.code : undefined,
+        result: 'error',
+      }));
+      artifactQueue.replace(pendingMessageIdx, pendingId, { ...cleanArt, title }, { error: errMsg, status: 'error', failureStage });
       // Keep the raw diagram code visible — user can click "Fix with AI" manually
     } catch (e) {
-      const errMsg = (e as Error).name === 'AbortError' ? 'Render timed out (15s)' : (e as Error).message;
-      artifactQueue.replace(pendingMessageIdx, pendingId, { ...cleanArt, title }, { error: errMsg, status: 'error' });
+      const errorName = (e as Error).name;
+      const failureStage = classifyArtifactRenderFailure({ errorName });
+      const errMsg = errorName === 'AbortError' ? 'Render timed out (15s)' : (e as Error).message;
+      reportArtifactRender(buildArtifactRenderEvent({
+        stage: failureStage,
+        artifactType: cleanArt.type,
+        durationMs: Date.now() - renderStarted,
+        attempt: 1,
+        result: 'error',
+      }));
+      artifactQueue.replace(pendingMessageIdx, pendingId, { ...cleanArt, title }, { error: errMsg, status: 'error', failureStage });
     }
   }
 
