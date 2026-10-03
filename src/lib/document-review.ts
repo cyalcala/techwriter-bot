@@ -342,18 +342,19 @@ export function reviewDocument(
   let hasReleaseIdentity = false;
   let hasMigrationGuidance = false;
 
-  lines.forEach((line, index) => {
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     const lineNumber = index + 1;
     const fenceStart = startsFence(line);
 
     if (openFence) {
       if (closesFence(line, openFence)) openFence = null;
-      return;
+      continue;
     }
 
     if (fenceStart) {
       openFence = { ...fenceStart, line: lineNumber };
-      return;
+      continue;
     }
 
     const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*$/);
@@ -445,7 +446,7 @@ export function reviewDocument(
         seenApiEndpointShapes.set(endpointShapeKey, { ...endpoint, line: lineNumber });
       }
     }
-  });
+  }
 
   if (releaseNoteSignals >= 2) {
     if (!hasReleaseIdentity) {

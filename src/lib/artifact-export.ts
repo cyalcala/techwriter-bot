@@ -6,6 +6,7 @@
 // "both static and dynamic import" chunk warning (F-04); their exporters
 // (deck-pptx/pdf, doc-pdf/docx) remain dynamic.
 import { repairDeckSpec } from './deck-schema';
+import { diagramImageFormats, DIAGRAM_IMAGE_TYPES } from './diagram-image-export';
 import { docToMarkdown, repairDocSpec } from './doc-schema';
 
 export interface ExportFormat {
@@ -29,6 +30,7 @@ export function exportFormatsFor(type: string): ExportFormat[] {
       { id: 'md', label: 'Markdown (.md)', ext: '.md' },
     ];
   }
+  if (DIAGRAM_IMAGE_TYPES.has(type)) return diagramImageFormats();
   return [];
 }
 

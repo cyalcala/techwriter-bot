@@ -284,30 +284,37 @@ src/
 │   ├── index.astro              # Main entry point
 │   └── api/
 │       ├── chat.ts              # Primary chat endpoint
+│       ├── judge.ts             # JEV structured judgment & audit endpoint
 │       ├── embed.ts             # Embedding generation
 │       ├── render-artifact.ts   # Kroki rendering proxy
-│       ├── summarize.ts          # Conversation summarization
+│       ├── summarize.ts         # Conversation summarization
 │       ├── rag-store.ts         # Disabled legacy persistence endpoint
-│       └── search-credits.ts     # Credit balance endpoint
+│       └── search-credits.ts    # Credit balance endpoint
 ├── components/
-│   ├── ChatIsland.svelte         # Root UI orchestrator
-│   ├── ChatMessages.svelte       # Message log with markdown
-│   ├── ChatInput.svelte          # Input with Fast/Brain/Live modes
-│   ├── ArtifactSplitView.svelte  # Desktop artifact panel
-│   ├── ArtifactOverlay.svelte    # Mobile artifact overlay
-│   └── ChatArtifactChip.svelte   # Artifact preview pills
+│   ├── ChatIsland.svelte        # Root UI orchestrator
+│   ├── ChatMessages.svelte      # Message log with markdown
+│   ├── ChatInput.svelte         # Input with Fast/Brain/Live modes
+│   ├── DocumentToolsPanel.svelte# Document tools & JEV audit UI
+│   ├── ArtifactSplitView.svelte # Desktop artifact panel
+│   ├── ArtifactOverlay.svelte   # Mobile artifact overlay
+│   └── ChatArtifactChip.svelte  # Artifact preview pills
 └── lib/
-    ├── providers.ts              # AI provider registry
+    ├── judgment/                # JEV 1.13 Structured Decision Layer
+    │   ├── client.ts            # Universal edge/node SystemOne client
+    │   ├── evaluators.ts        # Quality, audience, sufficiency evaluators
+    │   ├── policies.ts          # Technical writing decision policies
+    │   └── types.ts             # Typed judgment schemas
+    ├── providers.ts             # AI provider registry
     ├── zen-router.ts            # Circuit breaker + routing
     ├── search.ts                # Multi-tier search orchestration
-    ├── graph-query.ts          # Knowledge graph retrieval
-    ├── rag-client.ts           # Document upload + chunk search
-    ├── embed-pipeline.ts       # Embedding with Transformers.js fallback
-    ├── stream-parser.ts        # SSE artifact tag parser
-    ├── renderer-loader.ts      # CDN preloader + client renderers
-    ├── kroki-renderer.ts       # Server-side Kroki integration
+    ├── graph-query.ts           # Knowledge graph retrieval
+    ├── rag-client.ts            # Document upload + chunk search
+    ├── embed-pipeline.ts        # Embedding with Transformers.js fallback
+    ├── stream-parser.ts         # SSE artifact tag parser
+    ├── renderer-loader.ts       # CDN preloader + client renderers
+    ├── kroki-renderer.ts        # Server-side Kroki integration
     ├── reputation.ts            # User scoring + tier system
-    ├── token-counter.ts        # Budget enforcement
+    ├── token-counter.ts         # Budget enforcement
     └── session-persist.ts       # Legacy browser-content cleanup
 supabase/
 └── schema.sql                   # pgvector RAG schema

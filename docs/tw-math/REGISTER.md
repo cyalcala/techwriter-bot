@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03. These commits are promoted onto `main` from the tested feature-branch fixes. `origin/main` already serves Gemini through the us-east egress (`79743ad`). Parser classification, nested tags, Kroki stages, slow-stream notices, and the region classifier ride with this push. Archify/JEV edits stayed on `codex/archify-integration` and were not included.
+Updated 2026-10-03. This commit promotes `codex/archify-integration` `fee6e9a` onto `main`, parent `8b800ef`. It adds non-blocking JEV review and PNG, SVG, and PDF download for rendered diagrams. Archify stays a build-time tool; its previews stay in the sandboxed frame. The previous production deploy was `https://ac360b13.tw-bot.pages.dev` from run `37097642698`.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -33,16 +33,18 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Item | Evidence |
 |---|---|
 | Clone | `C:\Users\admin\Desktop\techwriter\techwriter-bot` |
-| HEAD | Promoted onto `main` on top of `79743ad`. Feature branch `codex/archify-integration` stays unpushed. |
-| Branch | `main` for this promotion. Feature work remains on `codex/archify-integration`. |
-| Local `main` | Production follows `origin/main`. |
-| Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
+| HEAD | Promotion onto `main`, parent `8b800ef`. Feature branch `codex/archify-integration` is `fee6e9a` on GitHub. |
+| Branch | `main` |
+| Local `main` | This commit is the deploy source. Cloudflare Pages publishes `main`. |
+| Pre-existing dirty tree | Unfinished local edits are backed up on `backup/local-wip-2026-10-03` and are not in this deploy: Windows `package.json` `dev` script, `zen-router.ts`, `renderer-loader.ts`, `prompts.ts`, `markdown.ts`, and the experimental normalizer. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
 | After parser contract `2ce6f1a` | `npm test`: 59 files, 419 passed, 17.77s, exit 0 |
 | After failure stages | `npm test`: 60 files, 432 passed, 17.89s, exit 0 |
 | After nested close depth | `npm test`: 60 files, 434 passed, 28.35s, exit 0 |
 | After slow-stream notices | `npm test`: 61 files, 437 passed, 20.92s, exit 0 |
+| After JEV integration, unrelated dirt held aside | `npm test`: 62 files, 440 passed, exit 0. `npm run archify:check` checked five static diagrams. |
+| After diagram image and PDF download | `npm test`: 63 files, 447 passed, exit 0. |
 
 Serving path, confirmed from code:
 
@@ -123,8 +125,8 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | TARGET | Change the model only when the Gemini API deprecations page names a shutdown. A production 400 is a region or credential failure only after the response body is classified. |
 | HYPOTHESIS | HTTP 400 with `Please pass a valid API key` is an invalid key. HTTP 400 with `User location is not supported for the API use.` is the caller egress region. HTTP 404 is a dead model. HTTP 429 is a valid key over quota. |
 | EXPERIMENT | Public `https://tw-bot.pages.dev/api/health` at 2026-10-03T02:23:15Z, the Gemini API deprecations page dated 2026-10-01, and one local ping with the Desktop Gemini key. The key was not printed or committed. |
-| CURRENT EVIDENCE | The model id is alive. A us-east worker completion returned HTTP 200 from placement `remote-IAD`, then HTTP 429 after the quota was spent. Production health at 2026-10-03T04:10:23Z on `https://ab17d4b6.tw-bot.pages.dev` and at 2026-10-03T04:10:25Z on `https://tw-bot.pages.dev` both returned Gemini `http_429`. Client `CF-RAY` still ended in `HKG`. The location 400 is gone. This push adds the `region_unsupported` classifier for a future location 400. |
-| NEXT ACTION | Keep Gemini on `gemini-2.5-flash` through `https://tw-gemini-egress.cyrusalcala-agency.workers.dev`. The remaining Gemini result is free-tier quota. Do not rotate the key, change the model id, or probe again until a later check can show HTTP 200. |
+| CURRENT EVIDENCE | The model id is alive. A direct worker completion from placement `remote-IAD` returned HTTP 200, then HTTP 429 once the quota was spent. Production health at 2026-10-03T04:10:23Z on deploy `https://ab17d4b6.tw-bot.pages.dev` and at 2026-10-03T04:10:25Z on `https://tw-bot.pages.dev` both returned Gemini `http_429` in 494ms and 399ms. Client `CF-RAY` still ended in `HKG`. The location 400 is gone. Groq, NVIDIA, OpenRouter, and Cloudflare returned 200. Cerebras stayed 402. |
+| NEXT ACTION | Keep Gemini on `gemini-2.5-flash` through `https://tw-gemini-egress.cyrusalcala-agency.workers.dev`. The remaining Gemini result is free-tier quota, which chat already fails over. Do not rotate the key, change the model id, or probe again until a later health check can show HTTP 200. |
 | ROLLBACK | Point the Gemini endpoint back at `https://generativelanguage.googleapis.com/v1beta` and redeploy `main`. That restores the Hong Kong location 400. Leave the worker and the current key in place. |
 
 ### TW-MATH-06 — RAG retrieval quality
@@ -153,8 +155,8 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | TARGET | Client and server agree on the stage. Retry stays one-shot on the client. HTTP 400 stays non-retryable. HTTP 502 and timeout stay retryable at the API. |
 | HYPOTHESIS | Status plus API code is enough. The diagram body is the wrong place to classify, because Kroki echoes source in the error text. |
 | EXPERIMENT | `src/tests/artifact-failure.test.ts`. |
-| CURRENT EVIDENCE | Unit tests pass. A Kroki timeout is `RENDER_TIMEOUT` / HTTP 504. Syntax is `RENDER_SYNTAX` / HTTP 400. The queue stores `failureStage` and clears it when the render succeeds. Production counts UNKNOWN. |
-| NEXT ACTION | Read `artifact_render` lines from a real session before tuning fallback. |
+| CURRENT EVIDENCE | Unit tests pass. Production `https://5915f649.tw-bot.pages.dev` on 2026-10-03 rendered `graph TD / A-->B` as HTTP 200 with an SVG. The same host returned HTTP 400 `RENDER_SYNTAX` for invalid Mermaid, and the body included the submitted source plus a Kroki `file://` stack path. `8b800ef` replaces that body with `The diagram source could not be parsed.` Confirmed on `https://ac360b13.tw-bot.pages.dev`: HTTP 400, `RENDER_SYNTAX`, `retryable: false`, no source and no stack. Client `artifact_render` lines still go only to `console.info`, so production stage rates remain UNKNOWN. |
+| NEXT ACTION | Keep the stable public message. Do not tune fallback until `artifact_render` lines are collected from a session. |
 | ROLLBACK | Remove `reportArtifactRender` from `ChatIsland` and restore `code: 'RENDER_FAILED'` with the old 400/502 split. |
 
 ### TW-MATH-08 — Slow-stream notices rewound the transcript
@@ -168,7 +170,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | TARGET | Append the notice to the live string, or replace only the previous notice. A dropped stream keeps the live text and falls back to the checkpoint only when that text is empty. |
 | HYPOTHESIS | The checkpoint is the recovery copy for a dropped socket, not the source of truth while the stream is still open. |
 | EXPERIMENT | `src/tests/stream-progress-notice.test.ts`. |
-| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. The 30s switch assertion then failed while that timer still wrote `(checkpointContent \|\| messages[msgIdx].content)` before aborting and deleting the message. The switch notice now goes on the live string. No browser sample of a stream that lasts past 10s or drops mid-reply. |
+| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. The 30s switch assertion then failed while that timer still wrote `(checkpointContent \|\| messages[msgIdx].content)` before aborting and deleting the message. The switch notice now goes on the live string, and that code is what `357a2fa` deploys. No browser sample of a stream that lasts past 10s or drops mid-reply. |
 | NEXT ACTION | Keep the live-string contract. Do not mark CONTROLLED without a slow-stream sample. |
 | ROLLBACK | Restore the two `checkpointContent` assignments in the 10s and 20s timers. |
 
@@ -176,7 +178,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 | Metric | Value |
 |---|---|
-| Unit tests | Promoted contracts passed locally: artifacts 33, stream notices 3, Kroki stages 13, provider health 7, diagram normalizer 7. Full local suite 406 passed, 2 failed. One failure is Windows CRLF in `chat-diagram-routing.test.ts` and already passed on Linux in deploy `37095535009`. The streamed `mmd` parenthesis repair failed on the committed normalizer and is fixed in this push. |
+| Unit tests | 441 passed / 62 files, 20.25s, exit 0, on the dirty feature branch before `505c08a`. `origin/main` `357a2fa` passed `npm test` in deploy run `37096639635`. Local Windows checkout fails `chat-diagram-routing.test.ts` on CRLF only. |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
@@ -185,27 +187,30 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | P95 latency | UNKNOWN |
 | Provider failure rate | Uncached probe 2026-10-03T04:10:23Z, deploy `ab17d4b6`: 4/6. cerebras `http_402`. gemini `http_429` quota through the us-east egress. Groq, NVIDIA, OpenRouter, and Cloudflare `http_200`. |
 | RAG Recall@K / MRR | Offline release-notes corpus, 2026-10-03: recall@3 0.9, MRR 1.0, hit@3 1.0, floors pass. Production retrieval UNKNOWN. |
-| Unknown error rate | Classified for the Kroki client path. Production rate is still UNKNOWN until `artifact_render` lines exist. |
+| Unknown error rate | One production syntax render is `RENDER_SYNTAX` and one valid Mermaid render is HTTP 200. Stage rates remain UNKNOWN because `artifact_render` is only written to the browser console. |
 
 ## Next highest-value problem
 
-Production now keeps slow-stream text, nested artifact tails, and alias classification, and Gemini stays on the us-east egress. The live Gemini result is still `http_429` quota, so do not probe it again yet. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. The next measurement is a real transcript: a stream past 10 seconds, or a Kroki `artifact_render` line. Both rates are still UNKNOWN.
+This `main` commit keeps the us-east Gemini egress and the stable Kroki public error. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download ship in this commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
-- Deploy runs refresh every non-empty GitHub Pages secret, then redeploy `origin/main`. A later main deploy without these commits would put the checkpoint rewind back.
-- The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying. No browser sample past 10 seconds yet.
+- Deploy run `37097642698` published `8b800ef` to `https://ac360b13.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
+- The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
+- `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
 
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_BRANCH: main for this promotion; `codex/archify-integration` remains local and dirty
-ACTIVE_TW_MATH: TW-MATH-08 and TW-MATH-07 stay EVALUATING until a real sample
-BLOCKED_TW_MATH: TW-MATH-04 diagram IR, until a Kroki failure count exists
-PROVIDER_STATUS: Gemini egress live, last production result `http_429`; Cerebras `http_402`
-NEXT_TASK: Do not probe Gemini again. Sample one slow stream or one Kroki `artifact_render` line before changing routing, RAG, or the diagram IR.
-NEXT_SESSION_BOOT_INSTRUCTION: Read `docs/tw-math/REGISTER.md`, confirm `origin/main` contains the live-transcript switch and the us-east Gemini endpoint, and do not stage Archify/JEV or `src/lib/zen-router.ts`.
-- `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
+CURRENT_HEAD: promotion onto `main`, parent `8b800ef`
+CURRENT_BRANCH: `main`
+LAST_SESSION_RESULT: GitHub has `codex/archify-integration` at `fee6e9a`. This main commit adds JEV (`/api/judge`, deterministic fallback, no desktop key file) and diagram PNG, SVG, and PDF download. Archify remains sandboxed. Unfinished local edits are on `backup/local-wip-2026-10-03` and must not be merged without review.
+PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
+ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
+BLOCKED_TW_MATH: TW-MATH-04 diagram IR
+NEXT_TASK: Sample one live slow stream past 10 seconds. Do not probe Gemini, tune RAG, start a diagram IR, or merge the backup branch.
+NEXT_SESSION_BOOT_INSTRUCTION: Read this register. Confirm `origin/main` contains `src/pages/api/judge.ts` and `src/lib/diagram-image-export.ts`, and that Gemini still uses the us-east egress worker. Do not restore a desktop key read.
+LAST_UPDATED: 2026-10-03

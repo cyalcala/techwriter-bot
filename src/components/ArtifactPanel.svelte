@@ -3,6 +3,7 @@
   import { loadRenderer, renderCodeArtifact, renderHtmlArtifact, renderSvgArtifact, renderMermaidArtifact, renderReactArtifact, renderKatexArtifact, renderMarkmapArtifact, renderD2Artifact, renderVegaArtifact, renderGraphvizArtifact, renderPlantUMLArtifact, renderFlowchartArtifact, renderGenericKrokiArtifact, renderDeckArtifact, renderDocumentArtifact } from '../lib/renderer-loader';
   import { PREVIEWABLE_ARTIFACT_TYPES } from '../lib/artifact-types';
   import { exportFormatsFor, exportArtifactAs, downloadBlob } from '../lib/artifact-export';
+  import { DIAGRAM_IMAGE_TYPES, exportDiagramFile, readSvgMarkup } from '../lib/diagram-image-export';
   import { formatArtifactRendererError } from '../lib/artifact-error-boundary';
   import { KROKI_RENDERABLE } from '../lib/kroki-renderer';
   import { renderArchifyArtifactFrame } from '../lib/archify-artifact';
@@ -22,6 +23,20 @@
   let renderNonce = $state(0);
   let exporting = $state(false);
   let menuOpen = $state(false);
+  let exportNotice = $state('');
+  let previewHost = $state<HTMLDivElement | null>(null);
+  let zoomLevel = $state(100);
+  const DIAGRAM_TYPES = new Set(['mermaid', 'svg', 'd2', 'graphviz', 'plantuml', 'flowchart']);
+  const isDiagram = $derived(DIAGRAM_TYPES.has(artifact.type));
+
+  function zoomIn() { zoomLevel = Math.min(250, zoomLevel + 25); }
+  function zoomOut() { zoomLevel = Math.max(50, zoomLevel - 25); }
+  function resetZoom() { zoomLevel = 100; }
+
+  $effect(() => {
+    artifact.id;
+    zoomLevel = 100;
+  });
 
   $effect(() => {
     if (artifact.id !== prevId && prevId) {
@@ -183,12 +198,30 @@
   async function runExport(formatId: string) {
     if (exporting) return;
     menuOpen = false;
+    exportNotice = '';
+    if (formatId === 'source') {
+      rawDownload();
+      return;
+    }
     exporting = true;
     try {
+      if ((formatId === 'png' || formatId === 'svg' || formatId === 'pdf') && DIAGRAM_IMAGE_TYPES.has(artifact.type)) {
+        const markup = readSvgMarkup(previewHost, artifact.type === 'svg' ? artifact.code : '');
+        if (!markup) {
+          exportNotice = 'Render the preview before downloading an image or PDF.';
+          return;
+        }
+        await exportDiagramFile(formatId, markup, filenameBase());
+        return;
+      }
       const handled = await exportArtifactAs(artifact.type, artifact.code, filenameBase(), formatId);
       if (!handled) rawDownload();
     } catch {
-      rawDownload();
+      if ((formatId === 'png' || formatId === 'svg' || formatId === 'pdf') && DIAGRAM_IMAGE_TYPES.has(artifact.type)) {
+        exportNotice = 'Image and PDF download are unavailable for this diagram.';
+      } else {
+        rawDownload();
+      }
     } finally {
       exporting = false;
     }
@@ -241,6 +274,9 @@
       </button>
     </div>
   </div>
+  {#if exportNotice}
+    <div class="px-3 py-1.5 text-[11px] text-amber-900 bg-amber-50 border-b border-amber-200" aria-live="polite">{exportNotice}</div>
+  {/if}
 
   {#if !collapsed}
     <div class="p-0 transition-opacity duration-150 {fading ? 'opacity-0' : 'opacity-100'}">
@@ -263,13 +299,38 @@
               <button type="button" onclick={() => activeTab = 'code'}>View code</button>
             </div>
           {/if}
+          {#if isDiagram && !loadError}
+            <div class="diagram-zoom-bar flex items-center justify-between px-3 py-1.5 bg-stone-100/80 border-b border-stone-200/70 text-stone-600 text-xs">
+              <span class="text-[11px] font-semibold text-stone-500 uppercase tracking-wide">Diagram Preview</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick={zoomOut} disabled={zoomLevel <= 50} class="p-1 rounded hover:bg-stone-200 text-stone-600 disabled:opacity-30 transition-colors" title="Zoom Out">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+                </button>
+                <button type="button" onclick={resetZoom} class="px-2 py-0.5 rounded text-[11px] font-mono hover:bg-stone-200 text-stone-700 transition-colors" title="Click to reset">
+                  {zoomLevel}%
+                </button>
+                <button type="button" onclick={zoomIn} disabled={zoomLevel >= 250} class="p-1 rounded hover:bg-stone-200 text-stone-600 disabled:opacity-30 transition-colors" title="Zoom In">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                </button>
+                {#if zoomLevel !== 100}
+                  <button type="button" onclick={resetZoom} class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 font-semibold transition-colors">Reset</button>
+                {/if}
+              </div>
+            </div>
+          {/if}
+          <div bind:this={previewHost}>
           {#if artifact.type === 'html' || artifact.type === 'react' || artifact.type === 'archify'}
             <div class="artifact-preview-shell artifact-preview-frame w-full">{@html renderedHtml}</div>
-          {:else if artifact.type === 'svg' || artifact.type === 'plantuml'}
-            <div class="artifact-preview-shell flex justify-center p-3 md:p-4 bg-[#fafafa]">{@html renderedHtml}</div>
+          {:else if isDiagram}
+            <div class="artifact-preview-shell flex justify-center p-3 md:p-4 bg-[#fafafa]">
+              <div class="diagram-zoom-wrapper" style="transform: scale({zoomLevel / 100}); transform-origin: top center; transition: transform 0.12s ease-out;">
+                {@html renderedHtml}
+              </div>
+            </div>
           {:else}
             <div class="artifact-preview-shell p-3 md:p-4 bg-[#fafafa]">{@html renderedHtml}</div>
           {/if}
+          </div>
         {/if}
       {/if}
     </div>

@@ -37,6 +37,7 @@ export const GET: APIRoute = async ({ locals }) => {
     const publicProviders = providers.map(toPublicProviderHealth);
     const version = await checkAppVersion((env as any).SESSION, env);
     const status = activeProviders > 0 && !version.mismatch ? 'ok' : 'unavailable';
+    const hasJev = typeof env.OPENROUTER_API_KEY === 'string' && env.OPENROUTER_API_KEY.trim().length > 0;
 
     return jsonResponse({
       status,
@@ -44,6 +45,10 @@ export const GET: APIRoute = async ({ locals }) => {
       providerCount: publicProviders.length,
       activeProviders,
       version,
+      jev: {
+        available: hasJev,
+        model: typeof env.JEV_MODEL === 'string' ? env.JEV_MODEL : 'typesafe/jev-1.13',
+      },
       providers: publicProviders,
     }, { requestId, status: activeProviders > 0 && !version.mismatch ? 200 : 503 });
   } catch {

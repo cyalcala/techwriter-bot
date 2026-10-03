@@ -41,3 +41,11 @@
   .ai-content table thead, .ai-content table tbody { display: table; width: 100%; min-width: 30rem; }
   .ai-content th, .ai-content td { min-width: 9rem; }
 }
+
+/* Ensure diagram text in SVG foreignObject never clips */
+.artifact-server-svg foreignObject,
+.artifact-server-svg foreignObject div,
+.artifact-svg-host foreignObject,
+.artifact-svg-host foreignObject div {
+  overflow: visible !important;
+}

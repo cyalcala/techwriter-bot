@@ -34,6 +34,9 @@
     codeAreaExplanation: CodeAreaExplanationResult | null;
     codeAreaLoading: boolean;
     codeAreaError: string;
+    auditResult?: any;
+    auditLoading?: boolean;
+    auditError?: string;
     onLookup: (term: string) => void;
     onMapCoverage: () => void;
     onExplainCodeArea: (term: string) => void;
@@ -55,6 +58,9 @@
     codeAreaExplanation,
     codeAreaLoading,
     codeAreaError,
+    auditResult = null,
+    auditLoading = false,
+    auditError = '',
     onLookup,
     onMapCoverage,
     onExplainCodeArea,
@@ -149,6 +155,55 @@
 
       {#if hasRun}
         <div aria-live="polite" class="border-t border-stone-200/70 pt-3">
+          {#if auditLoading}
+            <div class="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-800">
+              <div class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-600 border-t-transparent"></div>
+              <span>JEV 1.13 is evaluating document quality, structure, and audience...</span>
+            </div>
+          {/if}
+
+          {#if auditError}
+            <p class="mb-3 text-xs text-amber-700">{auditError}</p>
+          {/if}
+
+          {#if auditResult?.quality}
+            <div class="mb-3 rounded-lg border border-stone-200 bg-white p-3 shadow-xs space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold text-stone-800">Quality Score:</span>
+                  <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-bold {auditResult.quality.score >= 80 ? 'bg-emerald-100 text-emerald-800' : (auditResult.quality.score >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')}">
+                    {auditResult.quality.score}/100
+                  </span>
+                  <span class="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600 uppercase">
+                    {auditResult.quality.decision}
+                  </span>
+                </div>
+                {#if auditResult.classification?.docType}
+                  <span class="text-[11px] font-medium text-stone-500">
+                    Type: {auditResult.classification.docType.replace('_', ' ')}
+                  </span>
+                {/if}
+              </div>
+
+              {#if auditResult.audience}
+                <p class="text-xs text-stone-600">
+                  <strong class="font-medium text-stone-700">Audience:</strong> {auditResult.audience.primaryAudience} ({auditResult.audience.technicalDepth} depth)
+                </p>
+              {/if}
+
+              {#if auditResult.quality.recommendations?.length}
+                <div class="space-y-1">
+                  <p class="text-[10px] font-bold text-stone-500 uppercase tracking-wide">JEV Recommendations</p>
+                  <ul class="space-y-1 text-xs text-stone-700 list-disc list-inside">
+                    {#each auditResult.quality.recommendations as rec}
+                      <li>{rec}</li>
+                    {/each}
+                  </ul>
+                </div>
+              {/if}
+            </div>
+          {/if}
+
           {#if openApiSummary?.operations.length}
             <div class="mb-3 border-b border-stone-200/70 pb-3">
               <div class="mb-2 flex items-center justify-between gap-2">
