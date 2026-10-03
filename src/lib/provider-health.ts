@@ -31,11 +31,24 @@ const CONFIG_ERROR_CODES = new Set(['missing_api_key', 'missing_ai_binding']);
 
 // Expose only a coarse runtime-failure code publicly; configuration state and
 // raw provider exception text stay server-side.
+const REGION_UNSUPPORTED_SNIPPET = 'User location is not supported';
+
 function publicErrorCode(provider: ProviderHealth): string | undefined {
   if (provider.ok || !provider.error) return undefined;
   if (CONFIG_ERROR_CODES.has(provider.error)) return undefined;
-  if (provider.error === 'timeout' || /^http_\d{3}$/.test(provider.error)) return provider.error;
+  if (provider.error === 'timeout' || provider.error === 'region_unsupported' || /^http_\d{3}$/.test(provider.error)) return provider.error;
   return 'provider_error';
+}
+
+async function providerFailureError(response: Response): Promise<string> {
+  if (response.status !== 400) return `http_${response.status}`;
+  try {
+    const body = (await response.text()).slice(0, 500);
+    if (body.includes(REGION_UNSUPPORTED_SNIPPET)) return 'region_unsupported';
+  } catch {
+    // Status still identifies the failure when the body cannot be read.
+  }
+  return 'http_400';
 }
 
 export interface ProviderHealthOptions {
@@ -113,7 +126,7 @@ export async function pingProvider(
       status: response.status,
       latencyMs: Date.now() - start,
       retryable: !response.ok && RETRYABLE_STATUSES.has(response.status),
-      error: response.ok ? undefined : `http_${response.status}`,
+      error: response.ok ? undefined : await providerFailureError(response),
     };
   } catch (error: any) {
     return {
