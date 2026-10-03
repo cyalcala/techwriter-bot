@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. This file's commit adds Kroki failure stages.
+Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. Kroki failure stages are `124267b`. This file's commit keeps nested artifact tags inside the outer diagram.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -33,7 +33,7 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Item | Evidence |
 |---|---|
 | Clone | `C:\Users\admin\Desktop\techwriter\techwriter-bot` |
-| HEAD | `09a0dd638ce3fdbcd1ad0d25a2113c6e91ab28f2` (2026-09-13) |
+| HEAD | `60b705a` before this nested-depth commit |
 | Branch | `codex/archify-integration` |
 | Local `main` | `476c4d9`, behind `origin/main` by 19 |
 | Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
@@ -41,6 +41,7 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
 | After parser contract `2ce6f1a` | `npm test`: 59 files, 419 passed, 17.77s, exit 0 |
 | After failure stages | `npm test`: 60 files, 432 passed, 17.89s, exit 0 |
+| After nested close depth | `npm test`: 60 files, 434 passed, 28.35s, exit 0 |
 
 Serving path, confirmed from code:
 
@@ -89,11 +90,11 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | METRIC | `detectAllArtifacts('<xrtifact type="mmd" ...>')` yields one `mermaid` artifact and strips the tag. |
 | BASELINE | That input returned no artifacts. |
 | TARGET | Open and close tags use the same `\w*rtifact` rule, then `normalizeArtifactType`. |
-| HYPOTHESIS | Sharing the tag spelling is enough. Nested-tag depth still differs: the detector takes the first tolerant close tag; the stream parser tracks depth. |
-| EXPERIMENT | Typo-alias test. Existing canonical tag tests still pass. |
-| CURRENT EVIDENCE | Local tests pass. Nested-tag parity is still an open residual. |
-| NEXT ACTION | Add a nested-tag case only if a real transcript loses the outer diagram. |
-| ROLLBACK | Restore `indexOf('<artifact')` and `</artifact>`. |
+| HYPOTHESIS | The detector must count nested open tags the way `ArtifactStreamParser` does. The first `</artifact>` is the inner close, so the outer diagram was losing its tail. |
+| EXPERIMENT | Typo-alias test, plus the same nested Mermaid body the stream parser already keeps, plus two sequential tagged artifacts. |
+| CURRENT EVIDENCE | The nested test failed first: the outer code stopped at `const nested = true` and dropped `B-->C`. After depth matching, that test and the sequential test pass. Full suite 434 passed. Production rate UNKNOWN. |
+| NEXT ACTION | Keep the depth contract. Do not mark CONTROLLED without a raw transcript that contains a nested tag. |
+| ROLLBACK | Restore the first-close scan in `detectAllArtifacts`. |
 
 ### TW-MATH-04 — Diagram intermediate representation
 
@@ -122,8 +123,8 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | HYPOTHESIS | HTTP 400 on this endpoint is an invalid key. HTTP 404 is a dead model. HTTP 429 is a valid key over quota. |
 | EXPERIMENT | Public `https://tw-bot.pages.dev/api/health` at 2026-10-03T02:23:15Z, the Gemini API deprecations page dated 2026-10-01, and one local ping with the Desktop Gemini key. The key was not printed or committed. |
 | CURRENT EVIDENCE | Production is 4/6 active. cerebras 402 (parked). gemini 400 in 344ms. groq 200 in 437ms, nvidia 200 in 460ms, openrouter 200 in 1148ms, cloudflare 200 in 517ms. The same Desktop key returns 200 for `gemini-2.5-flash` and 429 for `gemini-flash-latest`. The model id is alive. The production 400 matches the old invalid-key signature. |
-| NEXT ACTION | Rotate `GEMINI_API_KEY` in Cloudflare to the working Desktop key, then re-probe `/api/health`. Do not change the model id. This session did not write the secret. |
-| ROLLBACK | No code or secret change, so nothing to roll back. |
+| NEXT ACTION | GitHub `GEMINI_API_KEY` was replaced from the Desktop key at 2026-10-03T02:37:03Z. The key was not printed. Deploy run `37090436040` was dispatched on ref `main` so the Pages production env is patched. Re-probe `/api/health` when that run finishes. Do not change the model id. |
+| ROLLBACK | Restore the previous GitHub `GEMINI_API_KEY` and dispatch `deploy.yml` on ref `main` again. |
 
 ### TW-MATH-06 — RAG retrieval quality
 
@@ -159,7 +160,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 | Metric | Value |
 |---|---|
-| Unit tests | 432 passed / 60 files, 17.89s, exit 0 |
+| Unit tests | 434 passed / 60 files, 28.35s, exit 0 |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
@@ -172,12 +173,12 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-Production Gemini returns HTTP 400 while the same model returns HTTP 200 with the Desktop key. The next action is to rotate the Cloudflare `GEMINI_API_KEY`, then re-probe `/api/health`. Do not change the model id, chunk size, top-k, or the diagram IR on the current evidence.
+Production Gemini was HTTP 400 while the same model returned HTTP 200 with the Desktop key. The GitHub secret is updated and deploy run `37090436040` is in flight on `main`. The next measurement is `/api/health` after that run. Do not change the model id, chunk size, top-k, or the diagram IR on the current evidence.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
-- Nested artifact depth is handled by the stream parser and not by `detectAllArtifacts`.
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
+- Deploy run `37090436040` refreshes every non-empty GitHub Pages secret, not only Gemini, then redeploys `origin/main`.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
