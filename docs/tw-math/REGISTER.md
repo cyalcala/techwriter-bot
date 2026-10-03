@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. `origin/main` is `8b800ef`, deployed as `https://ac360b13.tw-bot.pages.dev` by run `37097642698`. This branch is still not pushed. JEV review is committed on this branch only. Production does not serve it. Archify stays a build-time tool; its previews stay in the sandboxed frame.
+Updated 2026-10-03. `codex/archify-integration` is on GitHub at `fee6e9a`. `origin/main` is `3864dd8`, promoted from this branch onto parent `8b800ef`. Unfinished local edits are on `backup/local-wip-2026-10-03` at `8b8d9b0`. Archify stays a build-time tool; its previews stay in the sandboxed frame.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -33,9 +33,9 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Item | Evidence |
 |---|---|
 | Clone | `C:\Users\admin\Desktop\techwriter\techwriter-bot` |
-| HEAD | Local feature branch, not pushed. `origin/main` is `8b800ef`. |
+| HEAD | `fee6e9a` on GitHub. `origin/main` is `3864dd8`. |
 | Branch | `codex/archify-integration` |
-| Local `main` | Not the deployed branch. Production is `origin/main` at `8b800ef`. |
+| Local `main` | Production source is `origin/main` at `3864dd8`. Deploy run `37118508108` publishes that commit. |
 | Pre-existing dirty tree | Unrelated dirt was held aside for the integration commit: Windows `package.json` `dev` script, `zen-router.ts`, `renderer-loader.ts`, `prompts.ts`, `markdown.ts` while git treats it as binary, and the experimental normalizer pile. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
@@ -191,26 +191,27 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-Production at `8b800ef` keeps the us-east Gemini egress and now hides Kroki response bodies. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV and diagram PNG, SVG, and PDF download are on this feature branch and are not what production serves. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
+`origin/main` `3864dd8` keeps the us-east Gemini egress and the stable Kroki public error. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download are in that main commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
-- Deploy run `37097642698` published `8b800ef` to `https://ac360b13.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
+- Deploy run `37097642698` published `8b800ef` to `https://ac360b13.tw-bot.pages.dev`. Run `37118508108` publishes `3864dd8`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
+- Unfinished edits are backed up at `backup/local-wip-2026-10-03` (`8b8d9b0`) and are not part of `3864dd8`.
 - The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
 
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: `03fcbe0`, parent `287253d`; `origin/main` `8b800ef`
-CURRENT_BRANCH: `codex/archify-integration` (not pushed)
-LAST_SESSION_RESULT: JEV review is `f5d665d`. Diagram cards, the desktop gallery, and the mobile overlay can download a rendered SVG as PNG, SVG, or PDF. Archify is unchanged and sandboxed. Production `8b800ef` serves neither JEV nor the diagram downloads.
+CURRENT_HEAD: `fee6e9a`; `origin/main` `3864dd8`
+CURRENT_BRANCH: `codex/archify-integration` (pushed)
+LAST_SESSION_RESULT: Main `3864dd8` serves JEV review and diagram PNG, SVG, and PDF download. Archify stays sandboxed. Backup branch `backup/local-wip-2026-10-03` is `8b8d9b0` and is not deployed.
 PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
 ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR
-NEXT_TASK: Sample one live slow stream past 10 seconds. Do not probe Gemini, tune RAG, start a diagram IR, or deploy this branch.
-NEXT_SESSION_BOOT_INSTRUCTION: Read this register. Confirm `origin/main` is `8b800ef` and the Gemini endpoint is the us-east worker. Leave `src/lib/zen-router.ts`, `src/lib/renderer-loader.ts`, `src/lib/prompts.ts`, and `src/lib/markdown.ts` unstaged. Do not restore a desktop key read.
+NEXT_TASK: Sample one live slow stream past 10 seconds. Do not probe Gemini, tune RAG, start a diagram IR, or merge `backup/local-wip-2026-10-03`.
+NEXT_SESSION_BOOT_INSTRUCTION: Read this register. Confirm `origin/main` is `3864dd8` and the Gemini endpoint is the us-east worker. Do not restore a desktop key read.
 LAST_UPDATED: 2026-10-03
