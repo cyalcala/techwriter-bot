@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration` at `09a0dd6`, plus the uncommitted parser/detector fix described below.
+Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. This file's commit adds Kroki failure stages.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -12,12 +12,14 @@ SELECTED SKILLS:
 - context-engineering
 - test-driven-development
 - incremental-implementation
+- observability-and-instrumentation
 
 WHY:
 
 - Session start on a dirty feature branch. Load the repo's own test command and the parser/detector files, and ignore stale savepoints.
 - Each behavior change started from a failing test.
-- Three small contracts, verified before the next one: alias classification, short diagrams, tolerant tag spelling.
+- Alias classification, short diagrams, and tolerant tag spelling landed in `2ce6f1a`.
+- Kroki failures needed a closed stage, duration, and attempt before any fallback-rate claim. The event must not carry diagram source.
 
 EXPECTED EVIDENCE:
 
@@ -37,7 +39,8 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
-| After these fixes | `npm test`: 59 files, 419 passed, 17.77s, exit 0 |
+| After parser contract `2ce6f1a` | `npm test`: 59 files, 419 passed, 17.77s, exit 0 |
+| After failure stages | `npm test`: 60 files, 432 passed, 17.89s, exit 0 |
 
 Serving path, confirmed from code:
 
@@ -137,11 +140,26 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | NEXT ACTION | Re-run the harness before any chunk-size change. |
 | ROLLBACK | Not applicable. |
 
+### TW-MATH-07 — Kroki failures had no stage
+
+| Field | Value |
+|---|---|
+| PROBLEM | `resolveArtifact` stored one error string for syntax, timeout, network, and server failure. Fallback rate could not be split by cause. |
+| STATUS | EVALUATING |
+| METRIC | Each Kroki attempt emits `artifact_render` with `stage`, `artifactType`, `durationMs`, `attempt`, `renderer`, and `result`. Stage is one of SYNTAX, VALIDATION, RENDERER, NETWORK, TIMEOUT, SECURITY, UNKNOWN. |
+| BASELINE | No stage field. HTTP 400 and HTTP 502 shared the user-visible error path. A Kroki timeout was returned as HTTP 502. |
+| TARGET | Client and server agree on the stage. Retry stays one-shot on the client. HTTP 400 stays non-retryable. HTTP 502 and timeout stay retryable at the API. |
+| HYPOTHESIS | Status plus API code is enough. The diagram body is the wrong place to classify, because Kroki echoes source in the error text. |
+| EXPERIMENT | `src/tests/artifact-failure.test.ts`. |
+| CURRENT EVIDENCE | Unit tests pass. A Kroki timeout is `RENDER_TIMEOUT` / HTTP 504. Syntax is `RENDER_SYNTAX` / HTTP 400. The queue stores `failureStage` and clears it when the render succeeds. Production counts UNKNOWN. |
+| NEXT ACTION | Read `artifact_render` lines from a real session before tuning fallback. |
+| ROLLBACK | Remove `reportArtifactRender` from `ChatIsland` and restore `code: 'RENDER_FAILED'` with the old 400/502 split. |
+
 ## Scoreboard
 
 | Metric | Value |
 |---|---|
-| Unit tests | 419 passed / 59 files, 17.77s, exit 0 |
+| Unit tests | 432 passed / 60 files, 17.89s, exit 0 |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
@@ -150,13 +168,13 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | P95 latency | UNKNOWN |
 | Provider failure rate | UNKNOWN this session. Last recorded production snapshot was 4/6 on 2026-09-02, cerebras parked, gemini 429. |
 | RAG Recall@K / MRR | UNKNOWN this session (historical numbers are not reused as current) |
-| Unknown error rate | UNKNOWN. `resolveArtifact` still stores one error string for syntax, network, timeout, and server failure. |
+| Unknown error rate | Classified for the Kroki client path. Production rate is still UNKNOWN until `artifact_render` lines exist. |
 
 ## Next highest-value problem
 
-Classify renderer failures in `ChatIsland.resolveArtifact` into the phase-7 states (syntax, network, timeout, provider, security) without changing the retry policy. Today every Kroki failure is one string, so fallback rate cannot be measured.
+Re-run the existing RAG harness and record Recall@3, MRR, and hit@3 against the current chunker. Do not change chunk size, top-k, or the diagram IR until that number exists.
 
-Do not start a diagram IR, a provider-model swap, or a RAG parameter sweep until the metric for that change exists.
+Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
