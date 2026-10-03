@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. The tested parser, nested-tag, Kroki-stage, slow-stream, region-classifier, and parenthesis-quote fixes are on `origin/main` at `357a2fa`, deployed as `https://5915f649.tw-bot.pages.dev` by run `37096639635`. Gemini egress remains `79743ad` under that history. This branch is still not pushed.
+Updated 2026-10-03 on branch `codex/archify-integration`. `origin/main` is `8b800ef`, deployed as `https://ac360b13.tw-bot.pages.dev` by run `37097642698`. This branch is still not pushed. JEV and Archify edits remain uncommitted.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -33,9 +33,9 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Item | Evidence |
 |---|---|
 | Clone | `C:\Users\admin\Desktop\techwriter\techwriter-bot` |
-| HEAD | `65390e0` plus this register note on `codex/archify-integration` (not pushed). `origin/main` is `357a2fa`. |
+| HEAD | Local feature branch, not pushed. `origin/main` is `8b800ef`. |
 | Branch | `codex/archify-integration` |
-| Local `main` | Not the deployed branch. Production is `origin/main` at `357a2fa`. |
+| Local `main` | Not the deployed branch. Production is `origin/main` at `8b800ef`. |
 | Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
@@ -153,8 +153,8 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | TARGET | Client and server agree on the stage. Retry stays one-shot on the client. HTTP 400 stays non-retryable. HTTP 502 and timeout stay retryable at the API. |
 | HYPOTHESIS | Status plus API code is enough. The diagram body is the wrong place to classify, because Kroki echoes source in the error text. |
 | EXPERIMENT | `src/tests/artifact-failure.test.ts`. |
-| CURRENT EVIDENCE | Unit tests pass. A Kroki timeout is `RENDER_TIMEOUT` / HTTP 504. Syntax is `RENDER_SYNTAX` / HTTP 400. The queue stores `failureStage` and clears it when the render succeeds. Production counts UNKNOWN. |
-| NEXT ACTION | Read `artifact_render` lines from a real session before tuning fallback. |
+| CURRENT EVIDENCE | Unit tests pass. Production `https://5915f649.tw-bot.pages.dev` on 2026-10-03 rendered `graph TD / A-->B` as HTTP 200 with an SVG. The same host returned HTTP 400 `RENDER_SYNTAX` for invalid Mermaid, and the body included the submitted source plus a Kroki `file://` stack path. `8b800ef` replaces that body with `The diagram source could not be parsed.` Confirmed on `https://ac360b13.tw-bot.pages.dev`: HTTP 400, `RENDER_SYNTAX`, `retryable: false`, no source and no stack. Client `artifact_render` lines still go only to `console.info`, so production stage rates remain UNKNOWN. |
+| NEXT ACTION | Keep the stable public message. Do not tune fallback until `artifact_render` lines are collected from a session. |
 | ROLLBACK | Remove `reportArtifactRender` from `ChatIsland` and restore `code: 'RENDER_FAILED'` with the old 400/502 split. |
 
 ### TW-MATH-08 — Slow-stream notices rewound the transcript
@@ -185,30 +185,30 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | P95 latency | UNKNOWN |
 | Provider failure rate | Uncached probe 2026-10-03T04:10:23Z, deploy `ab17d4b6`: 4/6. cerebras `http_402`. gemini `http_429` quota through the us-east egress. Groq, NVIDIA, OpenRouter, and Cloudflare `http_200`. |
 | RAG Recall@K / MRR | Offline release-notes corpus, 2026-10-03: recall@3 0.9, MRR 1.0, hit@3 1.0, floors pass. Production retrieval UNKNOWN. |
-| Unknown error rate | Classified for the Kroki client path. Production rate is still UNKNOWN until `artifact_render` lines exist. |
+| Unknown error rate | One production syntax render is `RENDER_SYNTAX` and one valid Mermaid render is HTTP 200. Stage rates remain UNKNOWN because `artifact_render` is only written to the browser console. |
 
 ## Next highest-value problem
 
-Production at `357a2fa` keeps slow-stream text, nested artifact tails, alias classification, and the us-east Gemini egress. The last Gemini health result is still `http_429` quota. Do not probe Gemini again, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. The next measurement is a real transcript longer than 10 seconds, or one Kroki `artifact_render` line.
+Production at `8b800ef` keeps the us-east Gemini egress and now hides Kroki response bodies. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
-- Deploy run `37096639635` published `357a2fa` to `https://5915f649.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
+- Deploy run `37097642698` published `8b800ef` to `https://ac360b13.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
 - The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
 
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: `origin/main` `357a2fa`; local feature branch not pushed
+CURRENT_HEAD: `origin/main` `8b800ef`; local feature branch not pushed
 CURRENT_BRANCH: `codex/archify-integration`
-LAST_SESSION_RESULT: Promoted the tested reliability commits onto `main`. Linux `npm test` passed in deploy `37096639635`. Production deployment is `https://5915f649.tw-bot.pages.dev`.
+LAST_SESSION_RESULT: Resumed the math program only. Production Kroki syntax errors now return a stable sentence. JEV and Archify were not integrated.
 PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
-ACTIVE_TW_MATH: TW-MATH-08 and TW-MATH-07, both EVALUATING until a real sample
+ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR
-NEXT_TASK: Collect one real slow stream or one Kroki `artifact_render` line. Do not probe Gemini, rotate its key, change `gemini-2.5-flash`, tune RAG, or start a diagram IR.
-NEXT_SESSION_BOOT_INSTRUCTION: Read this register, confirm `origin/main` is `357a2fa` and the Gemini endpoint is the us-east worker, and do not stage Archify/JEV files or `src/lib/zen-router.ts`.
+NEXT_TASK: Sample one live slow stream. Do not probe Gemini, integrate JEV or Archify unless asked again, tune RAG, or start a diagram IR.
+NEXT_SESSION_BOOT_INSTRUCTION: Read this register, confirm `origin/main` is `8b800ef` and the Gemini endpoint is the us-east worker. Do not stage Archify/JEV files, `src/lib/zen-router.ts`, or `src/lib/markdown.ts` while it shows as binary.
 LAST_UPDATED: 2026-10-03
