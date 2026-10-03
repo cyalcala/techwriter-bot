@@ -12,6 +12,7 @@
   import { estimateTokens } from '../lib/token-counter';
   import { clearConversation } from '../lib/session-persist';
   import { buildArtifactRenderEvent, classifyArtifactRenderFailure, reportArtifactRender } from '../lib/artifact-failure';
+  import { applyStreamProgressNotice } from '../lib/stream-progress-notice';
   import { createArtifactQueue, type ArtifactEntry } from '../lib/artifact-queue';
   import { extractArtifactTitle } from '../lib/artifact-lifecycle';
   import { createArtifactRegenerationPrompt, createArtifactRepairTarget, planArtifactRepairReplacement, type ArtifactRepairTarget } from '../lib/artifact-repair';
@@ -1354,11 +1355,11 @@
 
       timeoutTimer1 = setTimeout(() => {
         if (chatState === 'loading' || chatState === 'streaming')
-          messages[msgIdx] = { ...messages[msgIdx], content: (checkpointContent || messages[msgIdx].content) + '\n\n*Still thinking...*' };
+          messages[msgIdx] = { ...messages[msgIdx], content: applyStreamProgressNotice(messages[msgIdx].content, '*Still thinking...*') };
       }, 10_000);
       timeoutTimer2 = setTimeout(() => {
         if (chatState === 'loading' || chatState === 'streaming')
-          messages[msgIdx] = { ...messages[msgIdx], content: (checkpointContent || messages[msgIdx].content).replace('*Still thinking...*', '') + '\n\n*Taking longer than usual. Trying backup provider...*' };
+          messages[msgIdx] = { ...messages[msgIdx], content: applyStreamProgressNotice(messages[msgIdx].content, '*Taking longer than usual. Trying backup provider...*', '*Still thinking...*') };
       }, 20_000);
       timeoutTimer3 = setTimeout(() => {
         if (chatState === 'loading' || chatState === 'streaming') {
