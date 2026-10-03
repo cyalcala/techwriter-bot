@@ -1,3 +1,4 @@
+import { getDefaultArtifactTitle, normalizeArtifactType } from './artifact-types';
 import { normalizeArtifactSource } from './diagram-source-normalizer';
 import { KROKI_RENDERABLE } from './kroki-renderer';
 
@@ -15,7 +16,7 @@ export interface Artifact {
 
 type ParserState = 'normal' | 'in_artifact_body';
 
-const ARTIFACT_OPEN_RE = /<\w*rtifact\s+type="(\w+)"(?:\s+placement="(\w+)")?(?:\s+title="([^"]*)")?(?:\s+language="([^"]*)")?\s*\/?>/i;
+const ARTIFACT_OPEN_RE = /<\w*rtifact\s+type="([\w-]+)"(?:\s+placement="(\w+)")?(?:\s+title="([^"]*)")?(?:\s+language="([^"]*)")?\s*\/?>/i;
 const ARTIFACT_OPEN_START_RE = /<\w*rtifact\b/i;
 const ARTIFACT_CLOSE_RE = /<\/\w*rtifact\s*>/i;
 const ARTIFACT_BODY_TAG_RE = /<\/\w*rtifact\s*>|<\w*rtifact\b[^>]*>/ig;
@@ -59,6 +60,7 @@ export class ArtifactStreamParser {
   private artifactCounter = 0;
   private artifactDepth = 0;
   private artifactBodyTagBuf = '';
+  private explicitTitle: string | undefined;
 
   constructor(
     onArtifactComplete: (artifact: Artifact) => void,
@@ -101,10 +103,11 @@ export class ArtifactStreamParser {
         if (match) {
           const rawType = match[1].toLowerCase();
           const artifactType = (INERT_LEGACY_TYPES.has(rawType) ? 'code' : rawType) as ArtifactType;
+          this.explicitTitle = match[3] || undefined;
           this.currentArtifact = {
             type: artifactType,
             placement: (match[2] || 'inline') as ArtifactPlacement,
-            title: match[3] || (artifactType === 'code' ? 'Code' : `${artifactType.charAt(0).toUpperCase() + artifactType.slice(1)} Diagram`),
+            title: this.explicitTitle || (artifactType === 'code' ? 'Code' : `${artifactType.charAt(0).toUpperCase() + artifactType.slice(1)} Diagram`),
             language: match[4] || undefined,
           };
           this.artifactBuf = '';
@@ -188,7 +191,15 @@ export class ArtifactStreamParser {
       }
     }
 
+    const rawType = artifact.type;
+    const classified = normalizeArtifactType(rawType, artifact.code);
+    if (classified && classified !== rawType) {
+      artifact.type = classified;
+      if (!this.explicitTitle) artifact.title = getDefaultArtifactTitle(classified, artifact.language);
+    }
+
     artifact.code = normalizeArtifactSource(artifact.type, artifact.code);
+    this.explicitTitle = undefined;
 
     this.onArtifactComplete(artifact);
     this.artifactDepth = 0;
@@ -209,6 +220,7 @@ export class ArtifactStreamParser {
     this.mainBuf = '';
     this.currentArtifact = {};
     this.artifactDepth = 0;
+    this.explicitTitle = undefined;
   }
 
   reset() {
@@ -218,6 +230,7 @@ export class ArtifactStreamParser {
     this.mainBuf = '';
     this.currentArtifact = {};
     this.artifactDepth = 0;
+    this.explicitTitle = undefined;
   }
 
   feedChunk(chunk: string, onText: (text: string) => void) {

@@ -74,6 +74,26 @@ describe('artifact detection', () => {
     expect(result.cleanText).toContain('```json');
   });
 
+  it('detects the same typo and alias tags the stream parser accepts', () => {
+    const text = 'Intro <xrtifact type="mmd" title="Flow">graph TD\nA-->B</xrtifact> outro';
+    const result = detectAllArtifacts(text, []);
+
+    expect(result.artifacts).toHaveLength(1);
+    expect(result.artifacts[0]).toMatchObject({ type: 'mermaid', title: 'Flow', code: 'graph TD\nA-->B' });
+    expect(result.cleanText).toBe('Intro  outro');
+  });
+
+  it('promotes a short fenced mermaid diagram that is under the old 50-character guard', () => {
+    const text = '```mermaid\ngraph TD\nA-->B\n```';
+
+    expect(text.length).toBeLessThan(50);
+    const result = detectAllArtifacts(text, []);
+
+    expect(result.artifacts).toHaveLength(1);
+    expect(result.artifacts[0]).toMatchObject({ type: 'mermaid', code: 'graph TD\nA-->B' });
+    expect(result.cleanText).toBe('');
+  });
+
   it('leaves a plain json code block inline even in a long message (past the length guard)', () => {
     const text = [
       'Here is the API response shape you asked about for the user endpoint:',
@@ -304,6 +324,63 @@ describe('artifact stream parser', () => {
     expect(artifacts[0]).toMatchObject({ type: 'mermaid' });
     expect(artifacts[0].code).toContain('<artifact type="code">const nested = true;</artifact>');
     expect(artifacts[0].code).toContain('B-->C');
+  });
+
+  it('classifies streamed type aliases through the canonical artifact contract', () => {
+    const cases = [
+      { raw: 'mmd', body: 'graph TD\nA-->B', type: 'mermaid' },
+      { raw: 'dot', body: 'digraph G { A -> B }', type: 'graphviz' },
+      { raw: 'puml', body: '@startuml\nAlice -> Bob: Hello\n@enduml', type: 'plantuml' },
+      { raw: 'slides', body: '{"title":"Q3","slides":[{"title":"Intro"}]}', type: 'deck' },
+      { raw: 'vega-lite', body: '{"mark":"bar","encoding":{"x":{"field":"a"}}}', type: 'vega' },
+      { raw: 'json', body: '{"mark":"bar","encoding":{"x":{"field":"a"}}}', type: 'vega' },
+    ];
+
+    for (const sample of cases) {
+      const artifacts: Artifact[] = [];
+      const parser = new ArtifactStreamParser((artifact) => artifacts.push(artifact), () => {});
+      parser.feed(`<artifact type="${sample.raw}" title="Alias">${sample.body}</artifact>`);
+      parser.flush();
+
+      expect(artifacts, sample.raw).toHaveLength(1);
+      expect(artifacts[0].type, sample.raw).toBe(sample.type);
+      expect(artifacts[0].title, sample.raw).toBe('Alias');
+    }
+  });
+
+  it('repairs Mermaid syntax when the streamed tag uses the mmd alias', () => {
+    const artifacts: Artifact[] = [];
+    const parser = new ArtifactStreamParser((artifact) => artifacts.push(artifact), () => {});
+
+    parser.feed('<artifact type="mmd" title="Flow">graph TD\nA[Start (now)] --> B</artifact>');
+    parser.flush();
+
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0].type).toBe('mermaid');
+    expect(artifacts[0].title).toBe('Flow');
+    expect(artifacts[0].code).toContain('A["Start (now)"]');
+  });
+
+  it('keeps text and artifact payload stable across stream partitions', () => {
+    const source = 'Intro <artifact type="mermaid" title="Flow">graph TD\nA-->B</artifact> outro';
+    const collect = (parts: string[]) => {
+      const artifacts: Artifact[] = [];
+      const text: string[] = [];
+      const parser = new ArtifactStreamParser((artifact) => artifacts.push(artifact), (chunk) => text.push(chunk));
+      for (const part of parts) parser.feed(part);
+      parser.flush();
+      return {
+        text: text.join(''),
+        artifacts: artifacts.map((artifact) => ({ type: artifact.type, title: artifact.title, code: artifact.code })),
+      };
+    };
+
+    const whole = collect([source]);
+    for (let cut = 0; cut <= source.length; cut++) {
+      expect(collect([source.slice(0, cut), source.slice(cut)])).toEqual(whole);
+      const mid = Math.min(source.length, cut + 5);
+      expect(collect([source.slice(0, cut), source.slice(cut, mid), source.slice(mid)])).toEqual(whole);
+    }
   });
 });
 
