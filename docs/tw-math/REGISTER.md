@@ -117,28 +117,28 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | PROBLEM | Older notes predicted `gemini-2.5-flash` would shut down around 2026-10-16. The app calls the Gemini API (`generativelanguage.googleapis.com`), model `gemini-2.5-flash`. |
 | STATUS | BLOCKED |
 | METRIC | Provider success rate and shutdown date from the current vendor page. |
-| BASELINE | Code still uses `gemini-2.5-flash` (F-06). Live `/api/health` was not probed this session. |
-| TARGET | Change the model only when the Gemini API deprecations page names a shutdown. |
-| HYPOTHESIS | Secondary pages disagree with each other and with Vertex dates. The API page wins for this endpoint. |
-| EXPERIMENT | Read `https://ai.google.dev/gemini-api/docs/deprecations` (page dated 2026-10-01). |
-| CURRENT EVIDENCE | That page lists `gemini-2.5-flash` with no shutdown date announced. `gemini-2.5-flash-image` is a different model and is not used here. |
-| NEXT ACTION | Re-probe `/api/health` before the next provider edit. Do not swap models on blog dates. |
-| ROLLBACK | No code change, so nothing to roll back. |
+| BASELINE | Code uses `gemini-2.5-flash`. |
+| TARGET | Change the model only when the Gemini API deprecations page names a shutdown. A production 400 is a credential failure until a model probe says otherwise. |
+| HYPOTHESIS | HTTP 400 on this endpoint is an invalid key. HTTP 404 is a dead model. HTTP 429 is a valid key over quota. |
+| EXPERIMENT | Public `https://tw-bot.pages.dev/api/health` at 2026-10-03T02:23:15Z, the Gemini API deprecations page dated 2026-10-01, and one local ping with the Desktop Gemini key. The key was not printed or committed. |
+| CURRENT EVIDENCE | Production is 4/6 active. cerebras 402 (parked). gemini 400 in 344ms. groq 200 in 437ms, nvidia 200 in 460ms, openrouter 200 in 1148ms, cloudflare 200 in 517ms. The same Desktop key returns 200 for `gemini-2.5-flash` and 429 for `gemini-flash-latest`. The model id is alive. The production 400 matches the old invalid-key signature. |
+| NEXT ACTION | Rotate `GEMINI_API_KEY` in Cloudflare to the working Desktop key, then re-probe `/api/health`. Do not change the model id. This session did not write the secret. |
+| ROLLBACK | No code or secret change, so nothing to roll back. |
 
 ### TW-MATH-06 — RAG retrieval quality
 
 | Field | Value |
 |---|---|
 | PROBLEM | Recall@K / MRR need a repeatable corpus. |
-| STATUS | UNKNOWN |
-| METRIC | Recall@3, MRR, hit@3 |
-| BASELINE | Historical F-01 report: recall@3 0.9, MRR 1.0, hit@3 1.0 on 2026-08-23. Not re-run this session. |
-| TARGET | Floors 0.7 / 0.85 / 0.8 still hold on the current chunker. |
-| HYPOTHESIS | Not tested. |
-| EXPERIMENT | Not run. |
-| CURRENT EVIDENCE | Harness may still exist under `python/` and `scripts/dump-rag-chunks.ts`. Treat the 2026-08-23 numbers as stale. |
-| NEXT ACTION | Re-run the harness before any chunk-size change. |
-| ROLLBACK | Not applicable. |
+| STATUS | EVALUATING |
+| METRIC | Recall@3, MRR, hit@3 on the checked-in release-notes corpus. |
+| BASELINE | 2026-10-03 re-run: recall@3 0.9, MRR 1.0, hit@3 1.0. Floors 0.7 / 0.85 / 0.8. Contract PASS. `python/.venv` pytest 9 passed. `uv` is not on PATH. |
+| TARGET | Floors hold. The corpus is 4 chunks and 5 queries, so this does not measure production retrieval. |
+| HYPOTHESIS | The current chunker still matches the August numbers. |
+| EXPERIMENT | Dump with the real TypeScript chunker, then `techwriter.rag_eval` at the documented floors. |
+| CURRENT EVIDENCE | Exit 0. The previously committed report used a recall floor of 0.95 and marked recall NO. The metric was already 0.9; the floor changed, not the score. |
+| NEXT ACTION | Do not change chunk size, overlap, or top-k until a larger labeled corpus exists. |
+| ROLLBACK | Not applicable. The harness writes evidence files only. |
 
 ### TW-MATH-07 — Kroki failures had no stage
 
@@ -166,13 +166,13 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | Fallback rate | UNKNOWN |
 | Semantic diagram fidelity | UNKNOWN |
 | P95 latency | UNKNOWN |
-| Provider failure rate | UNKNOWN this session. Last recorded production snapshot was 4/6 on 2026-09-02, cerebras parked, gemini 429. |
-| RAG Recall@K / MRR | UNKNOWN this session (historical numbers are not reused as current) |
+| Provider failure rate | Production 2026-10-03T02:23:15Z: 4/6 active. cerebras 402 parked. gemini 400, while a local ping of `gemini-2.5-flash` returns 200. |
+| RAG Recall@K / MRR | Offline release-notes corpus, 2026-10-03: recall@3 0.9, MRR 1.0, hit@3 1.0, floors pass. Production retrieval UNKNOWN. |
 | Unknown error rate | Classified for the Kroki client path. Production rate is still UNKNOWN until `artifact_render` lines exist. |
 
 ## Next highest-value problem
 
-Re-run the existing RAG harness and record Recall@3, MRR, and hit@3 against the current chunker. Do not change chunk size, top-k, or the diagram IR until that number exists.
+Production Gemini returns HTTP 400 while the same model returns HTTP 200 with the Desktop key. The next action is to rotate the Cloudflare `GEMINI_API_KEY`, then re-probe `/api/health`. Do not change the model id, chunk size, top-k, or the diagram IR on the current evidence.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
