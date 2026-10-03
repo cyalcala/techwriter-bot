@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. Kroki failure stages are `124267b`. Nested close depth is `48785ab`. Slow-stream notice is `c6d6211`. Gemini egress is `505c08a` locally and `79743ad` on `origin/main`.
+Updated 2026-10-03 on branch `codex/archify-integration`. The tested parser, nested-tag, Kroki-stage, slow-stream, region-classifier, and parenthesis-quote fixes are on `origin/main` at `357a2fa`, deployed as `https://5915f649.tw-bot.pages.dev` by run `37096639635`. Gemini egress remains `79743ad` under that history. This branch is still not pushed.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -33,9 +33,9 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Item | Evidence |
 |---|---|
 | Clone | `C:\Users\admin\Desktop\techwriter\techwriter-bot` |
-| HEAD | `505c08a` on `codex/archify-integration` (not pushed). `origin/main` is `79743ad`. |
+| HEAD | `65390e0` plus this register note on `codex/archify-integration` (not pushed). `origin/main` is `357a2fa`. |
 | Branch | `codex/archify-integration` |
-| Local `main` | Not the deployed branch. Production is `origin/main` at `79743ad`. |
+| Local `main` | Not the deployed branch. Production is `origin/main` at `357a2fa`. |
 | Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
@@ -168,7 +168,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | TARGET | Append the notice to the live string, or replace only the previous notice. A dropped stream keeps the live text and falls back to the checkpoint only when that text is empty. |
 | HYPOTHESIS | The checkpoint is the recovery copy for a dropped socket, not the source of truth while the stream is still open. |
 | EXPERIMENT | `src/tests/stream-progress-notice.test.ts`. |
-| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. The 30s switch assertion then failed while that timer still wrote `(checkpointContent \|\| messages[msgIdx].content)` before aborting and deleting the message. The switch notice now goes on the live string. No browser sample of a stream that lasts past 10s or drops mid-reply. |
+| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. The 30s switch assertion then failed while that timer still wrote `(checkpointContent \|\| messages[msgIdx].content)` before aborting and deleting the message. The switch notice now goes on the live string, and that code is what `357a2fa` deploys. No browser sample of a stream that lasts past 10s or drops mid-reply. |
 | NEXT ACTION | Keep the live-string contract. Do not mark CONTROLLED without a slow-stream sample. |
 | ROLLBACK | Restore the two `checkpointContent` assignments in the 10s and 20s timers. |
 
@@ -176,7 +176,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 | Metric | Value |
 |---|---|
-| Unit tests | 441 passed / 62 files, 20.25s, exit 0, on the feature branch before `505c08a`. `origin/main` `79743ad` passed `npm test` in deploy run `37095535009`. |
+| Unit tests | 441 passed / 62 files, 20.25s, exit 0, on the dirty feature branch before `505c08a`. `origin/main` `357a2fa` passed `npm test` in deploy run `37096639635`. Local Windows checkout fails `chat-diagram-routing.test.ts` on CRLF only. |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
@@ -189,13 +189,26 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-Gemini stays in the provider list. Production Pages now calls the us-east egress Worker, and the live health check returned `http_429` rather than the Hong Kong location 400. The earlier worker completion was HTTP 200 from `remote-IAD` before the quota window filled. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR.
+Production at `357a2fa` keeps slow-stream text, nested artifact tails, alias classification, and the us-east Gemini egress. The last Gemini health result is still `http_429` quota. Do not probe Gemini again, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. The next measurement is a real transcript longer than 10 seconds, or one Kroki `artifact_render` line.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
-- Deploy run `37095535009` published `79743ad` to production. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
+- Deploy run `37096639635` published `357a2fa` to `https://5915f649.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
 - The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
+
+## Campaign checkpoint
+
+CAMPAIGN_STATUS: running
+CURRENT_HEAD: `origin/main` `357a2fa`; local feature branch not pushed
+CURRENT_BRANCH: `codex/archify-integration`
+LAST_SESSION_RESULT: Promoted the tested reliability commits onto `main`. Linux `npm test` passed in deploy `37096639635`. Production deployment is `https://5915f649.tw-bot.pages.dev`.
+PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
+ACTIVE_TW_MATH: TW-MATH-08 and TW-MATH-07, both EVALUATING until a real sample
+BLOCKED_TW_MATH: TW-MATH-04 diagram IR
+NEXT_TASK: Collect one real slow stream or one Kroki `artifact_render` line. Do not probe Gemini, rotate its key, change `gemini-2.5-flash`, tune RAG, or start a diagram IR.
+NEXT_SESSION_BOOT_INSTRUCTION: Read this register, confirm `origin/main` is `357a2fa` and the Gemini endpoint is the us-east worker, and do not stage Archify/JEV files or `src/lib/zen-router.ts`.
+LAST_UPDATED: 2026-10-03
