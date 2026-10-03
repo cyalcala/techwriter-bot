@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. Kroki failure stages are `124267b`. Nested close depth is `48785ab`. This file's commit keeps slow-stream notices on the live transcript.
+Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. Kroki failure stages are `124267b`. Nested close depth is `48785ab`. This file's commit keeps the dropped-stream notice on the live transcript.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -42,7 +42,7 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | After parser contract `2ce6f1a` | `npm test`: 59 files, 419 passed, 17.77s, exit 0 |
 | After failure stages | `npm test`: 60 files, 432 passed, 17.89s, exit 0 |
 | After nested close depth | `npm test`: 60 files, 434 passed, 28.35s, exit 0 |
-| After slow-stream notices | `npm test`: 61 files, 437 passed, 23.29s, exit 0 |
+| After slow-stream notices | `npm test`: 61 files, 437 passed, 20.92s, exit 0 |
 
 Serving path, confirmed from code:
 
@@ -124,7 +124,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | HYPOTHESIS | HTTP 400 on this endpoint is an invalid key. HTTP 404 is a dead model. HTTP 429 is a valid key over quota. |
 | EXPERIMENT | Public `https://tw-bot.pages.dev/api/health` at 2026-10-03T02:23:15Z, the Gemini API deprecations page dated 2026-10-01, and one local ping with the Desktop Gemini key. The key was not printed or committed. |
 | CURRENT EVIDENCE | Production is 4/6 active. cerebras 402 (parked). gemini 400 in 344ms. groq 200 in 437ms, nvidia 200 in 460ms, openrouter 200 in 1148ms, cloudflare 200 in 517ms. The same Desktop key returns 200 for `gemini-2.5-flash` and 429 for `gemini-flash-latest`. The model id is alive. The production 400 matches the old invalid-key signature. |
-| NEXT ACTION | Deploy `37090436040` finished success and patched production, but `https://tw-bot.pages.dev/api/health` at 2026-10-03T02:45:32Z and deployment `https://75e86284.tw-bot.pages.dev/api/health` at 02:46:44Z still show gemini HTTP 400. The same Desktop key, trimmed, returns HTTP 200 on that exact probe. An invalid bearer returns HTTP 400 `Please pass a valid API key`. The secret was rewritten from a 53-byte UTF-8 file at 2026-10-03T02:49:47Z. Deploy `37091146932` is the retest. Do not change the model id. |
+| NEXT ACTION | Do not dispatch another identical production deploy. Runs `37090436040` (`https://75e86284.tw-bot.pages.dev`) and `37091146932` (`https://3e5c4ff4.tw-bot.pages.dev`) both reported the secret patch succeeded. Uncached probes after the second deploy, at 2026-10-03T02:53:30Z on `tw-bot.pages.dev` and 02:54:29Z on `3e5c4ff4.tw-bot.pages.dev`, still show gemini HTTP 400. The trimmed Desktop key returns HTTP 200 on that same probe. An invalid bearer returns HTTP 400 `Please pass a valid API key`. The worker trims the key, so a trailing newline does not explain the 400. No local Cloudflare token is available to read the stored Pages value. The next experiment has to compare the runtime key length or hash with the Desktop key, or patch Pages with a Cloudflare token. Do not change the model id. |
 | ROLLBACK | Restore the previous GitHub `GEMINI_API_KEY` and dispatch `deploy.yml` on ref `main` again. |
 
 ### TW-MATH-06 — RAG retrieval quality
@@ -165,10 +165,10 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | STATUS | EVALUATING |
 | METRIC | A progress notice preserves every character already in the live message. |
 | BASELINE | Both timers wrote `(checkpointContent \|\| messages[msgIdx].content)`. |
-| TARGET | Append the notice to the live string, or replace only the previous notice. The connection-interrupt path still uses the checkpoint. |
+| TARGET | Append the notice to the live string, or replace only the previous notice. A dropped stream keeps the live text and falls back to the checkpoint only when that text is empty. |
 | HYPOTHESIS | The checkpoint is the recovery copy for a dropped socket, not the source of truth while the stream is still open. |
 | EXPERIMENT | `src/tests/stream-progress-notice.test.ts`. |
-| CURRENT EVIDENCE | The helper tests failed before the module existed. After the change, the full suite passed: 437 tests. No browser sample of a stream that lasts past 10s. |
+| CURRENT EVIDENCE | The helper tests failed before the module existed. The interrupt assertion then failed while the catch path still assigned `checkpointContent`. After both paths used the live string, the full suite passed: 437 tests, 20.92s. No browser sample of a stream that lasts past 10s or drops mid-reply. |
 | NEXT ACTION | Keep the live-string contract. Do not mark CONTROLLED without a slow-stream sample. |
 | ROLLBACK | Restore the two `checkpointContent` assignments in the 10s and 20s timers. |
 
@@ -176,20 +176,20 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 | Metric | Value |
 |---|---|
-| Unit tests | 437 passed / 61 files, 23.29s, exit 0 |
+| Unit tests | 437 passed / 61 files, 20.92s, exit 0 |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
 | Fallback rate | UNKNOWN |
 | Semantic diagram fidelity | UNKNOWN |
 | P95 latency | UNKNOWN |
-| Provider failure rate | Production after deploy `37090436040`, 2026-10-03T02:45:32Z: still 4/6. cerebras 402. gemini 400. Desktop key on the same probe returns 200. |
+| Provider failure rate | After deploys `37090436040` and `37091146932`, uncached probe 2026-10-03T02:53:30Z: still 4/6. cerebras 402. gemini 400. Desktop key on the same probe returns 200. |
 | RAG Recall@K / MRR | Offline release-notes corpus, 2026-10-03: recall@3 0.9, MRR 1.0, hit@3 1.0, floors pass. Production retrieval UNKNOWN. |
 | Unknown error rate | Classified for the Kroki client path. Production rate is still UNKNOWN until `artifact_render` lines exist. |
 
 ## Next highest-value problem
 
-Production Gemini stayed HTTP 400 after deploy `37090436040` even though the Desktop key returns HTTP 200 on the same probe. Deploy `37091146932` repeats the production secret sync from a 53-byte UTF-8 file. The next measurement is `/api/health` after that run. Do not change the model id, chunk size, top-k, or the diagram IR on the current evidence.
+Production Gemini stayed HTTP 400 on the new deployment after two secret syncs, while the Desktop key returns HTTP 200 on the same probe. Another identical deploy has no new evidence to add. The credential path is blocked until the stored Pages value can be compared without printing it. Do not change the model id, chunk size, top-k, or the diagram IR.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
