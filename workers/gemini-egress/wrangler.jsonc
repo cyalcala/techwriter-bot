@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "tw-gemini-egress",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "placement": {
+    "mode": "targeted",
+    "region": "aws:us-east-1"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

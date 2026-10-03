@@ -35,7 +35,8 @@ export const ZEN_REGISTRY: Provider[] = [
     id: 'gemini-flash',
     name: 'gemini',
     role: 'heavy',
-    endpoint: 'https://generativelanguage.googleapis.com/v1beta',
+    // Pages serves this app from Hong Kong. Gemini rejects that egress, so chat and health call a Worker placed in aws:us-east-1, which forwards to generativelanguage.googleapis.com.
+    endpoint: 'https://tw-gemini-egress.cyrusalcala-agency.workers.dev',
     // gemini-2.0-flash shut down 2026-06-01 (404); gemini-flash-latest alias returns 400 on /v1beta/openai path (not a valid alias there); gemini-2.5-flash is GA and live-probed working on 2026-09-03
     model: 'gemini-2.5-flash',
     timeoutMs: 15000,

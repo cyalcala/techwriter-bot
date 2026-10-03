@@ -44,7 +44,7 @@ describe('zen router failover metadata', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('x-provider')).toBe('gemini-flash');
     expect(calls.some(url => url.includes('api.groq.com'))).toBe(true);
-    expect(calls.some(url => url.includes('generativelanguage.googleapis.com'))).toBe(true);
+    expect(calls.some(url => url.includes('tw-gemini-egress.cyrusalcala-agency.workers.dev'))).toBe(true);
 
     const header = response.headers.get('x-failover-events');
     expect(header).toBeTruthy();
@@ -120,7 +120,7 @@ describe('zen router failover metadata', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('x-provider')).toBe('gemini-flash');
     expect(calls.some(url => url.includes('api.groq.com'))).toBe(false);
-    expect(calls.some(url => url.includes('generativelanguage.googleapis.com'))).toBe(true);
+    expect(calls.some(url => url.includes('tw-gemini-egress.cyrusalcala-agency.workers.dev'))).toBe(true);
     expect(JSON.parse(response.headers.get('x-failover-events') || '[]')[0]).toMatchObject({
       provider: 'groq-fast',
       reason: 'injected_provider_http_503',
