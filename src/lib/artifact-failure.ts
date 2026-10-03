@@ -37,6 +37,12 @@ export function renderApiFailureCode(result: { status?: number; error?: string }
   return 'RENDER_FAILED';
 }
 
+export function publicRenderMessage(failureCode: string): string {
+  if (failureCode === 'RENDER_SYNTAX') return 'The diagram source could not be parsed.';
+  if (failureCode === 'RENDER_TIMEOUT') return 'The diagram renderer timed out.';
+  return 'The diagram renderer failed.';
+}
+
 export interface ArtifactRenderEventInput {
   stage?: ArtifactFailureStage;
   artifactType: string;

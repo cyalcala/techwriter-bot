@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env as cfGlobalEnv } from 'cloudflare:workers';
 import { apiError, createRequestId, jsonResponse } from '../../lib/api-response';
-import { renderApiFailureCode } from '../../lib/artifact-failure';
+import { publicRenderMessage, renderApiFailureCode } from '../../lib/artifact-failure';
 import { renderViaKroki, KROKI_RENDERABLE } from '../../lib/kroki-renderer';
 
 const RESPONSE_HEADERS = { 'Cache-Control': 'no-store, private' };
@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       requestId,
       status: statusCode,
       code: failureCode,
-      message: result.error || 'Renderer returned no SVG.',
+      message: publicRenderMessage(failureCode),
       retryable: statusCode >= 500,
       headers: RESPONSE_HEADERS,
     });
