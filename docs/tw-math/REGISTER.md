@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03 on branch `codex/archify-integration`. Parser contract is `2ce6f1a`. Kroki failure stages are `124267b`. Nested close depth is `48785ab`. This file's commit keeps the dropped-stream notice on the live transcript.
+Updated 2026-10-03. These commits are promoted onto `main` from the tested feature-branch fixes. `origin/main` already serves Gemini through the us-east egress (`79743ad`). Parser classification, nested tags, Kroki stages, slow-stream notices, and the region classifier ride with this push. Archify/JEV edits stayed on `codex/archify-integration` and were not included.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -33,9 +33,9 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | Item | Evidence |
 |---|---|
 | Clone | `C:\Users\admin\Desktop\techwriter\techwriter-bot` |
-| HEAD | `48785ab` before this slow-stream notice commit |
-| Branch | `codex/archify-integration` |
-| Local `main` | `476c4d9`, behind `origin/main` by 19 |
+| HEAD | Promoted onto `main` on top of `79743ad`. Feature branch `codex/archify-integration` stays unpushed. |
+| Branch | `main` for this promotion. Feature work remains on `codex/archify-integration`. |
+| Local `main` | Production follows `origin/main`. |
 | Pre-existing dirty tree | Archify/JEV/diagram-normalizer edits were already present. They were not reverted and not included in this checkpoint. |
 | Dedicated bootloader file | Not in the repo. Operating contract is `Desktop/techwriter/mathtw787.txt`. |
 | Baseline before these fixes | `npm test`: 59 files, 414 passed, 18.74s |
@@ -117,15 +117,15 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 | Field | Value |
 |---|---|
 | PROBLEM | Older notes predicted `gemini-2.5-flash` would shut down around 2026-10-16. The app calls the Gemini API (`generativelanguage.googleapis.com`), model `gemini-2.5-flash`. |
-| STATUS | BLOCKED |
+| STATUS | EVALUATING |
 | METRIC | Provider success rate and shutdown date from the current vendor page. |
 | BASELINE | Code uses `gemini-2.5-flash`. |
 | TARGET | Change the model only when the Gemini API deprecations page names a shutdown. A production 400 is a region or credential failure only after the response body is classified. |
 | HYPOTHESIS | HTTP 400 with `Please pass a valid API key` is an invalid key. HTTP 400 with `User location is not supported for the API use.` is the caller egress region. HTTP 404 is a dead model. HTTP 429 is a valid key over quota. |
 | EXPERIMENT | Public `https://tw-bot.pages.dev/api/health` at 2026-10-03T02:23:15Z, the Gemini API deprecations page dated 2026-10-01, and one local ping with the Desktop Gemini key. The key was not printed or committed. |
-| CURRENT EVIDENCE | The model id is alive: `gemini-2.5-flash` returns 200 from this machine and `gemini-flash-latest` returned 429. Production health is still 4/6, with gemini HTTP 400, because the worker runs in colo `HKG`. A direct probe from Pages with the installed key reproduced Gemini's location error. An invalid bearer is a different 400 (`Please pass a valid API key`). |
-| NEXT ACTION | Do not rotate the key again and do not change the model id. The new key is installed in the GitHub secret and in the Pages production secret. Uncached production probes at 2026-10-03T03:19:39Z, including deployment `https://259745df.tw-bot.pages.dev`, are still gemini HTTP 400. A one-request Pages probe given that same key saw length 53, the same prefix, and `Object.assign` preserving the value. Gemini's body was HTTP 400 `FAILED_PRECONDITION`: `User location is not supported for the API use.` The health request's `CF-RAY` ended in `HKG`. Hong Kong is outside the Gemini API region list. The same key returns HTTP 200 from this machine. The probe project was deleted. Chat already skips a provider on any non-OK response. Health classification of that body is `region_unsupported` in unit tests; production still reports `http_400` until a build with that classifier is what `main` serves. |
-| ROLLBACK | Revert the classifier to restore public `http_400`. The previous Desktop key file is gone, so the previous GitHub secret cannot be restored from this machine. |
+| CURRENT EVIDENCE | The model id is alive. A us-east worker completion returned HTTP 200 from placement `remote-IAD`, then HTTP 429 after the quota was spent. Production health at 2026-10-03T04:10:23Z on `https://ab17d4b6.tw-bot.pages.dev` and at 2026-10-03T04:10:25Z on `https://tw-bot.pages.dev` both returned Gemini `http_429`. Client `CF-RAY` still ended in `HKG`. The location 400 is gone. This push adds the `region_unsupported` classifier for a future location 400. |
+| NEXT ACTION | Keep Gemini on `gemini-2.5-flash` through `https://tw-gemini-egress.cyrusalcala-agency.workers.dev`. The remaining Gemini result is free-tier quota. Do not rotate the key, change the model id, or probe again until a later check can show HTTP 200. |
+| ROLLBACK | Point the Gemini endpoint back at `https://generativelanguage.googleapis.com/v1beta` and redeploy `main`. That restores the Hong Kong location 400. Leave the worker and the current key in place. |
 
 ### TW-MATH-06 — RAG retrieval quality
 
@@ -176,26 +176,36 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 | Metric | Value |
 |---|---|
-| Unit tests | 438 passed / 61 files, 21.17s, exit 0 |
+| Unit tests | Promoted contracts passed locally: artifacts 33, stream notices 3, Kroki stages 13, provider health 7, diagram normalizer 7. Full local suite 406 passed, 2 failed. One failure is Windows CRLF in `chat-diagram-routing.test.ts` and already passed on Linux in deploy `37095535009`. The streamed `mmd` parenthesis repair failed on the committed normalizer and is fixed in this push. |
 | Parser partition invariance | Holds for the Mermaid fixture at every split and a +5 third cut. Not a random fuzz corpus. |
 | Parser alias contract | Covered for `mmd`, `dot`, `puml`, `slides`, `vega-lite`, Vega `json`, and `xrtifact` |
 | Diagram first-pass render rate | UNKNOWN |
 | Fallback rate | UNKNOWN |
 | Semantic diagram fidelity | UNKNOWN |
 | P95 latency | UNKNOWN |
-| Provider failure rate | Uncached probe 2026-10-03T03:19:39Z after the new key and deploy `259745df`: still 4/6. cerebras 402. gemini 400. The key is valid; colo `HKG` is rejected by Gemini. |
+| Provider failure rate | Uncached probe 2026-10-03T04:10:23Z, deploy `ab17d4b6`: 4/6. cerebras `http_402`. gemini `http_429` quota through the us-east egress. Groq, NVIDIA, OpenRouter, and Cloudflare `http_200`. |
 | RAG Recall@K / MRR | Offline release-notes corpus, 2026-10-03: recall@3 0.9, MRR 1.0, hit@3 1.0, floors pass. Production retrieval UNKNOWN. |
 | Unknown error rate | Classified for the Kroki client path. Production rate is still UNKNOWN until `artifact_render` lines exist. |
 
 ## Next highest-value problem
 
-Gemini's production 400 is a Hong Kong egress block, not a bad key and not a dead model. Calls from this Pages project leave through colo `HKG`, and Gemini answers `User location is not supported for the API use.` A supported-region egress is required before those calls can return 200. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR.
+Production now keeps slow-stream text, nested artifact tails, and alias classification, and Gemini stays on the us-east egress. The live Gemini result is still `http_429` quota, so do not probe it again yet. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. The next measurement is a real transcript: a stream past 10 seconds, or a Kroki `artifact_render` line. Both rates are still UNKNOWN.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
-- Deploy runs `37090436040` and `37091146932` refresh every non-empty GitHub Pages secret, not only Gemini, then redeploy `origin/main`.
-- The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
+- Deploy runs refresh every non-empty GitHub Pages secret, then redeploy `origin/main`. A later main deploy without these commits would put the checkpoint rewind back.
+- The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying. No browser sample past 10 seconds yet.
+
+## Campaign checkpoint
+
+CAMPAIGN_STATUS: running
+CURRENT_BRANCH: main for this promotion; `codex/archify-integration` remains local and dirty
+ACTIVE_TW_MATH: TW-MATH-08 and TW-MATH-07 stay EVALUATING until a real sample
+BLOCKED_TW_MATH: TW-MATH-04 diagram IR, until a Kroki failure count exists
+PROVIDER_STATUS: Gemini egress live, last production result `http_429`; Cerebras `http_402`
+NEXT_TASK: Do not probe Gemini again. Sample one slow stream or one Kroki `artifact_render` line before changing routing, RAG, or the diagram IR.
+NEXT_SESSION_BOOT_INSTRUCTION: Read `docs/tw-math/REGISTER.md`, confirm `origin/main` contains the live-transcript switch and the us-east Gemini endpoint, and do not stage Archify/JEV or `src/lib/zen-router.ts`.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
