@@ -191,7 +191,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-`origin/main` `3864dd8` keeps the us-east Gemini egress and the stable Kroki public error. Health after deploy `37118508108` measured Gemini `http_200`. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download ship in this commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
+`origin/main` `3864dd8` keeps the us-east Gemini egress and the stable Kroki public error. Health after deploy `37118508108` measured Gemini `http_200`. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download ship in this commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. The gallery and overlay hosts also contain the toolbar download icon, so the exporter skips toolbar, zoom, menu, and chart-action icons and saves the diagram SVG. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
@@ -205,9 +205,9 @@ Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a s
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: `3864dd8` on `main`, parent `8b800ef`
+CURRENT_HEAD: diagram-icon fix on `main`, parent `e98a53e`
 CURRENT_BRANCH: `main`
-LAST_SESSION_RESULT: Production serves JEV and diagram PNG, SVG, and PDF download. Release `2026-10-03-jev-diagrams` points at `3864dd8`. Unfinished local edits are on `backup/local-wip-2026-10-03` at `8b8d9b0` and must not be merged without review.
+LAST_SESSION_RESULT: Diagram PNG, SVG, and PDF download skips the toolbar download icon and saves the rendered diagram. Release `2026-10-03-jev-diagrams` still points at `3864dd8`. Unfinished local edits are on `backup/local-wip-2026-10-03` at `8b8d9b0` and must not be merged without review.
 PROVIDER_STATUS: Production health after `37118508108`: status `ok`, Gemini `http_200`, Groq, NVIDIA, OpenRouter, and Cloudflare `http_200`, Cerebras `http_402`. JEV available, model `typesafe/jev-1.13`.
 ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR

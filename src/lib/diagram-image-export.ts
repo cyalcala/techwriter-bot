@@ -40,10 +40,43 @@ export function normalizeSvgMarkup(value: string): string {
   return svg.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
 }
 
+const CHROME_SVG = 'button, .artifact-toolbar, .artifact-actions, .diagram-zoom-bar, .vega-actions, [role="menu"]';
+
+function svgArea(svg: Element): number {
+  const box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  if (box.length === 4 && box[2] > 0 && box[3] > 0) return box[2] * box[3];
+  const width = Number.parseFloat(svg.getAttribute('width') || '');
+  const height = Number.parseFloat(svg.getAttribute('height') || '');
+  if (width > 0 && height > 0) return width * height;
+  return 1;
+}
+
+function isNestedSvg(svg: Element): boolean {
+  let parent = svg.parentElement;
+  while (parent) {
+    if (parent.tagName.toLowerCase() === 'svg') return true;
+    parent = parent.parentElement;
+  }
+  return false;
+}
+
+function isChromeSvg(svg: Element): boolean {
+  return typeof svg.closest === 'function' && svg.closest(CHROME_SVG) !== null;
+}
+
+function chooseDiagramSvg(host: ParentNode): Element | null {
+  const candidates = Array.from(host.querySelectorAll('svg')).filter((svg) => !isNestedSvg(svg) && !isChromeSvg(svg));
+  if (candidates.length === 0) return null;
+  const slotted = candidates.filter((svg) => svg.closest('.artifact-server-svg, .artifact-svg-host, .diagram-zoom-wrapper') !== null);
+  const pool = slotted.length > 0 ? slotted : candidates;
+  return pool.reduce((best, svg) => (svgArea(svg) > svgArea(best) ? svg : best));
+}
+
 export function readSvgMarkup(host: ParentNode | null, source = ''): string {
   const fromSource = normalizeSvgMarkup(source);
   if (fromSource) return fromSource;
-  const svg = host?.querySelector('svg');
+  if (!host) return '';
+  const svg = chooseDiagramSvg(host);
   if (!svg) return '';
   return normalizeSvgMarkup(new XMLSerializer().serializeToString(svg));
 }
