@@ -44,5 +44,8 @@ describe('chat stream progress notices', () => {
     expect(body).not.toContain("(checkpointContent || messages[msgIdx].content).replace('*Still thinking...*'");
     expect(body).toContain("applyStreamProgressNotice(messages[msgIdx].content || checkpointContent, '*[Connection interrupted. Send again to continue.]*')");
     expect(body).not.toContain("checkpointContent + '\\n\\n*[Connection interrupted. Send again to continue.]*'");
+    expect(body).not.toContain('(checkpointContent || messages[msgIdx].content) + `\\n\\n${STREAM_SLOW_SWITCH_MESSAGE}`');
+    expect(body).toContain('applyStreamProgressNotice(messages[msgIdx].content, STREAM_SLOW_SWITCH_MESSAGE)');
+    expect(body).toContain('safeAbort()');
   });
 });

@@ -1363,7 +1363,7 @@
       }, 20_000);
       timeoutTimer3 = setTimeout(() => {
         if (chatState === 'loading' || chatState === 'streaming') {
-          messages[msgIdx] = { ...messages[msgIdx], content: (checkpointContent || messages[msgIdx].content) + `\n\n${STREAM_SLOW_SWITCH_MESSAGE}` };
+          messages[msgIdx] = { ...messages[msgIdx], content: applyStreamProgressNotice(messages[msgIdx].content, STREAM_SLOW_SWITCH_MESSAGE) };
           const saved = msgIdx;
           safeAbort();
           requestAnimationFrame(() => { messages = [...messages.slice(0, saved)]; doSend(); });
