@@ -204,7 +204,7 @@ Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a s
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: JEV integration commit, parent `7ea2e6d`; `origin/main` `8b800ef`
+CURRENT_HEAD: `f5d665d`, parent `7ea2e6d`; `origin/main` `8b800ef`
 CURRENT_BRANCH: `codex/archify-integration` (not pushed)
 LAST_SESSION_RESULT: JEV review is committed on this branch. Deterministic document checks stay synchronous. `/api/judge` is non-blocking and falls back when the OpenRouter key is missing, `JEV_ENABLED` is `false`, or the call fails. Health reports key presence only. Archify previews stay outside diagram zoom. The parenthesis quote from `origin/main` `357a2fa` is now `7ea2e6d` here. Production does not serve this commit.
 PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
