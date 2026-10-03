@@ -1,7 +1,7 @@
 # TW-MATH register
 
 Living reliability register for `cyalcala/techwriter-bot`.
-Updated 2026-10-03. This commit promotes `codex/archify-integration` `fee6e9a` onto `main`, parent `8b800ef`. It adds non-blocking JEV review and PNG, SVG, and PDF download for rendered diagrams. Archify stays a build-time tool; its previews stay in the sandboxed frame. The previous production deploy was `https://ac360b13.tw-bot.pages.dev` from run `37097642698`.
+Updated 2026-10-03. `origin/main` `3864dd8` is live at `https://a58fcfc7.tw-bot.pages.dev` and `https://tw-bot.pages.dev` from deploy run `37118508108`. It adds non-blocking JEV review and PNG, SVG, and PDF download for rendered diagrams. Archify stays a build-time tool; its previews stay in the sandboxed frame. Release `2026-10-03-jev-diagrams` points at this commit. The previous production deploy was `https://ac360b13.tw-bot.pages.dev` from run `37097642698`.
 
 A problem is not CONTROLLED because a unit test exists. Production rates below are UNKNOWN until measured on a live deploy.
 
@@ -191,24 +191,24 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-This `main` commit keeps the us-east Gemini egress and the stable Kroki public error. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download ship in this commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
+`origin/main` `3864dd8` keeps the us-east Gemini egress and the stable Kroki public error. Health after deploy `37118508108` measured Gemini `http_200`. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download ship in this commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
 ## Residuals
 
 - `detectCodeFenceFallback` in `stream-parser.ts` still has its own type map and has no in-repo callers.
-- Deploy run `37097642698` published `8b800ef` to `https://ac360b13.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
+- Deploy run `37097642698` published `8b800ef` to `https://ac360b13.tw-bot.pages.dev`. Run `37118508108` published `3864dd8` to `https://a58fcfc7.tw-bot.pages.dev`. That workflow still refreshes every non-empty GitHub Pages secret, then redeploys `origin/main`.
 - The 30s slow-provider switch puts its notice on the live transcript, then aborts and removes that assistant message before retrying.
 - `C:\` is a separate git worktree. Commits belong only inside `techwriter-bot`.
 
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: promotion onto `main`, parent `8b800ef`
+CURRENT_HEAD: `3864dd8` on `main`, parent `8b800ef`
 CURRENT_BRANCH: `main`
-LAST_SESSION_RESULT: GitHub has `codex/archify-integration` at `fee6e9a`. This main commit adds JEV (`/api/judge`, deterministic fallback, no desktop key file) and diagram PNG, SVG, and PDF download. Archify remains sandboxed. Unfinished local edits are on `backup/local-wip-2026-10-03` and must not be merged without review.
-PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
+LAST_SESSION_RESULT: Production serves JEV and diagram PNG, SVG, and PDF download. Release `2026-10-03-jev-diagrams` points at `3864dd8`. Unfinished local edits are on `backup/local-wip-2026-10-03` at `8b8d9b0` and must not be merged without review.
+PROVIDER_STATUS: Production health after `37118508108`: status `ok`, Gemini `http_200`, Groq, NVIDIA, OpenRouter, and Cloudflare `http_200`, Cerebras `http_402`. JEV available, model `typesafe/jev-1.13`.
 ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR
 NEXT_TASK: Sample one live slow stream past 10 seconds. Do not probe Gemini, tune RAG, start a diagram IR, or merge the backup branch.
