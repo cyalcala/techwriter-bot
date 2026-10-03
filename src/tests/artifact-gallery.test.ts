@@ -82,7 +82,8 @@ describe('artifact gallery jump controls', () => {
     expect(split).toContain('async function downloadPng(entry: ArtifactEntry)');
     expect(split).toContain('async function downloadPdf(entry: ArtifactEntry)');
     expect(split).toContain('readSvgMarkup(panelHost');
-    expect(exporter).toContain("querySelector('svg')");
+    expect(exporter).toContain("querySelectorAll('svg')");
+    expect(exporter).toContain('.artifact-toolbar');
     expect(exporter).toContain('new XMLSerializer().serializeToString(svg)');
     expect(exporter).toContain('canvas.toBlob');
     expect(split).toContain('aria-label="Download selected artifact source"');
