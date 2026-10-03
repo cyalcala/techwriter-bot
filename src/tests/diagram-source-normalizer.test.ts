@@ -109,4 +109,47 @@ describe('diagram source normalization', () => {
     await expect(loadRenderer('vega')).resolves.toBeUndefined();
     await expect(loadRenderer('flowchart')).resolves.toBeUndefined();
   });
+
+  it('safely auto-quotes unquoted parentheses and braces in node labels without breaking multi-node lines', () => {
+    const input = [
+      'flowchart TD',
+      'Client[Web Client (React)] --> Gateway[API Gateway:8080]',
+      'Gateway --> Auth[Auth Service (OAuth2)]',
+      'Auth --> DB[Database {Postgres}]',
+      'DB --> Cache[Cache Service / Redis]',
+    ].join('\n');
+
+    const normalized = normalizeMermaidSource(input);
+
+    expect(normalized).toContain('Client["Web Client (React)"] --> Gateway[API Gateway:8080]');
+    expect(normalized).toContain('Gateway --> Auth["Auth Service (OAuth2)"]');
+    expect(normalized).toContain('Auth --> DB["Database {Postgres}"]');
+    expect(normalized).toContain('DB --> Cache[Cache Service / Redis]');
+  });
+
+  it('repairs bare multi-word node IDs and strips trailing prose in Mermaid diagrams', () => {
+    const input = [
+      'graph LR',
+      'Client -->|Contracts| Service Provider',
+      'Service Provider -->|Uses| Technology Platform',
+      'Service Provider -->|Manages| Process Owner',
+      'Client -->|Receives| Service Provider Output',
+      'Technology Platform -->|Supports| Process Owner',
+      'Process Owner -->|Delivers| Service Provider Output',
+      '...',
+      'This diagram illustrates the relationships between the key components of the BPO architecture, highlighting the interactions and dependencies between them.',
+    ].join('\n');
+
+    const normalized = normalizeMermaidSource(input);
+
+    expect(normalized).not.toContain('This diagram illustrates');
+    expect(normalized).not.toContain('...');
+    expect(normalized).toContain('Client -->|Contracts| Service_Provider["Service Provider"]');
+    expect(normalized).toContain('Service_Provider["Service Provider"] -->|Uses| Technology_Platform["Technology Platform"]');
+    expect(normalized).toContain('Service_Provider["Service Provider"] -->|Manages| Process_Owner["Process Owner"]');
+    expect(normalized).toContain('Client -->|Receives| Service_Provider_Output["Service Provider Output"]');
+    expect(normalized).toContain('Technology_Platform["Technology Platform"] -->|Supports| Process_Owner["Process Owner"]');
+    expect(normalized).toContain('Process_Owner["Process Owner"] -->|Delivers| Service_Provider_Output["Service Provider Output"]');
+  });
 });
+

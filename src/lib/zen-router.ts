@@ -344,11 +344,16 @@ export async function routeChat(
       const locked = ordered.find(p => p.id === session!.lockedProviderId);
       if (!locked) {
         const fallback = ordered[0];
-        if (fallback) return trySingleProvider(fallback);
+        if (fallback) {
+          const res = await trySingleProvider(fallback);
+          if (res) return res;
+        }
         return unavailableResponse(metadata, ordered.map(p => p.id));
       }
       // Bypass circuit for forceSticky — session-locked provider always gets a chance
-      return trySingleProvider(locked, true);
+      const res = await trySingleProvider(locked, true);
+      if (res) return res;
+      return unavailableResponse(metadata, ordered.map(p => p.id));
     }
 
     for (const provider of ordered) {

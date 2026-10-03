@@ -1,8 +1,9 @@
 import type { ArtifactType } from './stream-parser';
 
-const MERMAID_DIRECTIVE_RE = /^\s*(?:%%\{[\s\S]*?\}%%\s*)?(graph|flowchart|sequenceDiagram|classDiagram|classDiagram-v2|stateDiagram|stateDiagram-v2|erDiagram|journey|gantt|pie|gitgraph|mindmap|timeline|quadrantChart|block-beta|requirementDiagram|sankey-beta|xychart-beta|C4Context|C4Container|ishikawa|architecture)\b/i;
+const MERMAID_DIRECTIVE_RE = /^\s*(?:%%\{[\s\S]*?\}%%\s*)?(graph|flowchart|sequenceDiagram|classDiagram|classDiagram-v2|stateDiagram|stateDiagram-v2|erDiagram|journey|gantt|pie|gitgraph|gitGraph|mindmap|timeline|quadrantChart|block|block-beta|requirementDiagram|sankey|sankey-beta|xychart|xychart-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|ishikawa|architecture|architecture-beta|packet|packet-beta|kanban|zenuml)\b/i;
 const FLOWCHART_DIRECTIVE_RE = /^\s*(graph|flowchart)\b/i;
 const EXTRA_LABEL_ARROW_RE = /((?:-->|---|==>|-.->|--x|--o)\s*\|[^|\r\n]+)\|>\s*/g;
+const FLOWCHART_LINK_RE = /(\s*(?:<?(?:-[.-]+|={2,})[->ox]?|--[xo]|[xo]--)(?:\|[^|\r\n]*\|)?\s*|\s*--\s+[^-\r\n]+\s+-->\s*)/;
 const COMPLEX_LABEL_RE = /(\b[a-zA-Z0-9_-]+)\[([^"\[\]\r\n]*?[(){}][^"\[\]\r\n]*?)\]/g;
 
 export function normalizeArtifactSource(type: ArtifactType | string, rawCode: string): string {
@@ -42,12 +43,25 @@ export function normalizeMermaidSource(rawCode: string): string {
   let normalizedLines = lines.map((line) => {
     let next = line.replace(EXTRA_LABEL_ARROW_RE, '$1| ');
 
-    if (flowchartLike && /^\s*note\s+(?:right\s+of|left\s+of|over)\s+.*$/i.test(next)) {
-      return '';
-    }
-
     if (flowchartLike) {
-      next = next.replace(COMPLEX_LABEL_RE, (_match, id, text) => `${id}["${text.trim().replace(/"/g, "'")}"]`);
+      if (/^\s*note\s+(?:right\s+of|left\s+of|over)\s+.*$/i.test(next)) {
+        return '';
+      }
+      // Remove trailing semicolons from statements (not inside comments)
+      if (/;\s*$/.test(next) && !/^\s*%%/.test(next)) {
+        next = next.replace(/;\s*$/, '');
+      }
+      // Auto-repair bare multi-word node tokens around links
+      next = repairBareMultiWordNodes(next);
+      // Auto-quote complex node labels containing parentheses, colons, or slashes that break Mermaid parsers
+      next = next.replace(COMPLEX_LABEL_RE, (_m, id, text) => {
+        let clean = text.trim();
+        clean = clean.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1');
+        if (!clean.startsWith('"') || !clean.endsWith('"')) {
+          clean = `"${clean.replace(/"/g, "'")}"`;
+        }
+        return `${id}[${clean}]`;
+      });
     }
 
     const subgraph = next.match(/^(\s*)subgraph\s+(.+?)\s*$/i);
@@ -67,6 +81,7 @@ export function normalizeMermaidSource(rawCode: string): string {
 
   if (flowchartLike) {
     normalizedLines = keepFirstFlowchartDocument(normalizedLines);
+    normalizedLines = stripFlowchartProseLeakage(normalizedLines);
   }
 
   return normalizedLines
@@ -82,7 +97,7 @@ export function looksLikeMermaidFlowchart(code: string): boolean {
 // A mermaid link operator: solid/dotted/thick arrows and their x/o variants,
 // e.g. -->  ---  -.->  ==>  --x  o--o . Used to detect edge statements that a
 // free-tier model split across two lines.
-const LINK_OP = /(?:<?[-.=]{2,}[->ox]?|--[xo]|[xo]--)/;
+const LINK_OP = /(?:<?(?:-[.-]+|={2,})[->ox]?|--[xo]|[xo]--)/;
 // A line that ends with a link operator (with at most a trailing |label|) but no
 // target node — i.e. the edge's destination moved to the next line. Requires a
 // node token (\w…) before the arrow so bare separators like `---` (frontmatter)
@@ -146,7 +161,9 @@ function trimToMermaidDirective(code: string): string {
 
   const prefix = lines.slice(0, directiveIndex).filter((line) => line.trim());
   const prefixIsOnlyMermaidConfig = prefix.every((line) => /^\s*%%\{[\s\S]*\}%%\s*$/.test(line));
-  return prefixIsOnlyMermaidConfig
+  const isFrontmatter = prefix.length >= 2 && prefix[0].trim() === '---' && prefix[prefix.length - 1].trim() === '---';
+
+  return prefixIsOnlyMermaidConfig || isFrontmatter
     ? [...prefix, ...lines.slice(directiveIndex)].join('\n')
     : lines.slice(directiveIndex).join('\n');
 }
@@ -197,3 +214,78 @@ function escapeRegExp(value: string): string {
 function isDiagramType(type: string): boolean {
   return ['mermaid', 'flowchart', 'graphviz', 'd2', 'plantuml', 'vega', 'markmap', 'katex', 'svg'].includes(type);
 }
+
+function repairBareMultiWordNodes(line: string): string {
+  if (!FLOWCHART_LINK_RE.test(line)) return line;
+
+  const parts = line.split(FLOWCHART_LINK_RE);
+  if (parts.length < 3) return line;
+
+  for (let i = 0; i < parts.length; i += 2) {
+    parts[i] = normalizeNodeToken(parts[i]);
+  }
+
+  return parts.join('');
+}
+
+function normalizeNodeToken(token: string): string {
+  const match = token.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  if (!match) return token;
+  const [, leading, core, trailing] = match;
+  if (!core) return token;
+
+  // If already bracketed/quoted or single-word identifier, keep as is
+  if (/[\[\(\{\}\]\>"]/.test(core) || !/\s/.test(core)) {
+    return token;
+  }
+
+  // If it's a multi-node list with &, process each item
+  if (core.includes('&')) {
+    const sub = core.split(/\s*&\s*/).map((item) => {
+      if (/[\[\(\{\}\]\>"]/.test(item) || !/\s/.test(item)) return item;
+      const safeId = item.trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'node';
+      const label = item.trim().replace(/"/g, "'");
+      return `${safeId}["${label}"]`;
+    }).join(' & ');
+    return `${leading}${sub}${trailing}`;
+  }
+
+  // Generate safe alphanumeric identifier
+  const safeId = core.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'node';
+  const label = core.replace(/"/g, "'");
+  return `${leading}${safeId}["${label}"]${trailing}`;
+}
+
+function stripFlowchartProseLeakage(lines: string[]): string[] {
+  const result: string[] = [];
+  let foundDirective = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (foundDirective) result.push(line);
+      continue;
+    }
+
+    if (FLOWCHART_DIRECTIVE_RE.test(trimmed)) {
+      foundDirective = true;
+      result.push(line);
+      continue;
+    }
+
+    if (!foundDirective) {
+      result.push(line);
+      continue;
+    }
+
+    // Stop parsing at prose trailers like "..." or "This diagram illustrates..." or "Note:"
+    if (/^(?:\.{2,}|Note:|Explanation:|Summary:|This\s+diagram\b)/i.test(trimmed)) {
+      break;
+    }
+
+    result.push(line);
+  }
+
+  return result;
+}
+

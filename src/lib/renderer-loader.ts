@@ -321,6 +321,69 @@ export function renderDocumentArtifact(code: string): string {
   return renderDocSpecHtml(spec);
 }
 
+let mermaidInitialized = false;
+let mermaidThemeMode: 'dark' | 'light' = 'light';
+
+function initMermaid(isDark = false) {
+  const mm = window.mermaid || (window as any).mermaid;
+  if (!mm) return;
+  const currentMode = isDark ? 'dark' : 'light';
+  if (mermaidInitialized && mermaidThemeMode === currentMode) return;
+  mermaidThemeMode = currentMode;
+  mermaidInitialized = true;
+  mm.initialize({
+    startOnLoad: false,
+    securityLevel: 'loose',
+    fontFamily: 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+    fontSize: '14px',
+    theme: isDark ? 'dark' : 'base',
+    themeVariables: isDark ? {
+      darkMode: true,
+      fontSize: '14px',
+      nodePadding: '14px',
+      background: '#1e1e2e',
+      primaryColor: '#313244',
+      primaryTextColor: '#cdd6f4',
+      primaryBorderColor: '#6c7086',
+      lineColor: '#a6adc8',
+      secondaryColor: '#181825',
+      tertiaryColor: '#313244',
+      edgeLabelBackground: '#181825',
+      nodeTextColor: '#cdd6f4',
+    } : {
+      darkMode: false,
+      fontSize: '14px',
+      nodePadding: '14px',
+      background: '#ffffff',
+      primaryColor: '#f8fafc',
+      primaryTextColor: '#0f172a',
+      primaryBorderColor: '#cbd5e1',
+      lineColor: '#64748b',
+      secondaryColor: '#f1f5f9',
+      tertiaryColor: '#f8fafc',
+      edgeLabelBackground: '#ffffff',
+      nodeTextColor: '#0f172a',
+    },
+    flowchart: {
+      useMaxWidth: false,
+      htmlLabels: true,
+      curve: 'basis',
+      padding: 14,
+      nodeSpacing: 45,
+      rankSpacing: 45,
+    },
+    sequence: {
+      useMaxWidth: false,
+      diagramMarginX: 16,
+      diagramMarginY: 16,
+      boxMargin: 8,
+      boxTextMargin: 5,
+      noteMargin: 10,
+      messageMargin: 35,
+    },
+  });
+}
+
 export function renderMermaidArtifact(code: string): string {
   const sanitized = normalizeMermaidSource(code);
   const id = `mer-${rand()}`;
@@ -331,12 +394,20 @@ export function renderMermaidArtifact(code: string): string {
       await loadScript('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js');
       const mm = window.mermaid || (window as any).mermaid;
       if (!mm) throw new Error('Mermaid library failed to load.');
-      // Use mermaid's default HTML labels: they carry a solid background that
-      // masks edge lines behind the label text. (htmlLabels:false renders bare
-      // SVG <text> with no mask, so edge lines cut through labels — the
-      // "crossed out" bug.) The resulting <foreignObject> output is handled by
-      // sanitizeSvg's foreignObject branch, which preserves the labels.
-      mm.initialize({ startOnLoad: false, securityLevel: 'loose', theme: 'base', themeVariables: { primaryColor: '#f1f5f9', primaryTextColor: '#1e293b', primaryBorderColor: '#475569', lineColor: '#475569', secondaryColor: '#f8fafc', tertiaryColor: '#f1f5f9' } });
+      const isDark = typeof window !== 'undefined' && Boolean(
+        window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ||
+        document.documentElement.classList.contains('dark') ||
+        document.body.classList.contains('dark')
+      );
+      initMermaid(isDark);
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        try {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise(r => setTimeout(r, 400)),
+          ]);
+        } catch {}
+      }
       const renderPromise = mm.render(`${id}-s`, sanitized);
       const timeoutPromise = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Mermaid render timed out after 5s')), 5000));
       const { svg } = await Promise.race([renderPromise, timeoutPromise]);
@@ -344,12 +415,17 @@ export function renderMermaidArtifact(code: string): string {
         el.innerHTML = sanitizeSvg(preserveScrollableDiagramSvgSize(svg));
         el.className = 'artifact-server-svg flex justify-center overflow-auto';
       } else {
-        await withTimeout(renderServerSvgInto(el, 'mermaid', sanitized, 'Mermaid'), 15_000);
+        el.innerHTML = renderError('Mermaid', 'Renderer did not produce an SVG.', sanitized);
       }
     } catch (e: any) {
-      await withTimeout(renderServerSvgInto(el, 'mermaid', sanitized, 'Mermaid'), 15_000).catch(() => {
-        el.innerHTML = renderError('Mermaid', e.message || String(e), sanitized);
-      });
+      if (typeof document !== 'undefined') {
+        const stray = document.getElementById(`d${id}-s`) || document.getElementById(`${id}-s`);
+        if (stray && stray.parentElement === document.body) {
+          try { stray.remove(); } catch {}
+        }
+      }
+      const cleanMessage = (e?.message || String(e)).replace(/^Error:\s*/i, '').slice(0, 300);
+      el.innerHTML = renderError('Mermaid', cleanMessage, sanitized);
     }
   });
   return `<div id="${id}" class="p-4 text-center text-[#8c8576] text-sm"><div class="inline-block w-5 h-5 border-2 border-stone-300 border-t-amber-500 rounded-full animate-spin mb-2"></div><br/>Rendering diagram...</div>`;
@@ -592,13 +668,12 @@ function sanitizeHtml(html: string): string {
   );
 }
 function sanitizeSvg(svg: string): string {
-  // Pure SVG (graphviz/d2/plantuml, user SVG artifacts, and the primary
-  // mermaid path which we render with htmlLabels:false) is sanitized by
-  // DOMPurify's parser — regexes cannot safely match arbitrary SVG. SVGs that
-  // embed <foreignObject> XHTML (kroki's mermaid fallback still uses it) are
-  // the one case DOMPurify would blank the labels of, so they fall back to the
-  // hardened regex scrubber that preserves the text while stripping scripts,
-  // event handlers, and encoded javascript:/data: URLs.
+  // Pure SVG (graphviz/d2/plantuml, user SVG artifacts) is sanitized by
+  // DOMPurify's parser. SVGs that embed <foreignObject> XHTML (such as
+  // Mermaid flowcharts with HTML labels) are stripped of their inner XHTML
+  // elements by DOMPurify's SVG parser profile; they fall back to the hardened
+  // regex scrubber that preserves label text while stripping scripts, event
+  // handlers, and dangerous URL schemes.
   if (typeof DOMPurify?.sanitize === 'function' && DOMPurify.isSupported && !/<foreignObject/i.test(svg)) {
     return DOMPurify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },

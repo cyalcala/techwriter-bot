@@ -6,7 +6,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "set ASTRO_TELEMETRY_DISABLED=1&& set XDG_CONFIG_HOME=.tmp-config&& node --import=./scripts/node-realpath-workaround.mjs -e \"process.argv=['node','astro','dev']; import('./node_modules/astro/bin/astro.mjs')\"",
+    "dev:orig": "astro dev",
     "build": "astro build",
     "build:local": "set ASTRO_TELEMETRY_DISABLED=1&& set XDG_CONFIG_HOME=.tmp-config&& node --import=./scripts/node-realpath-workaround.mjs -e \"process.argv=['node','astro','build']; import('./node_modules/astro/bin/astro.mjs')\"",
     "preview": "astro preview",

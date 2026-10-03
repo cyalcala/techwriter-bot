@@ -63,4 +63,22 @@ describe('chat Markdown presentation', () => {
 
     expect(stripDisclaimers(source)).toContain('  return "keep indentation"');
   });
+
+  it('preserves and renders example markdown code blocks without suppressing them', () => {
+    const source = [
+      'Here is an example markdown template:',
+      '',
+      '```markdown',
+      '# Project Specification',
+      '',
+      '- Requirement 1',
+      '- Requirement 2',
+      '```',
+    ].join('\n');
+
+    const html = formatMarkdown(source);
+    expect(html).toContain('Here is an example markdown template:');
+    expect(html).toContain('<pre><code');
+    expect(html).toContain('# Project Specification');
+  });
 });

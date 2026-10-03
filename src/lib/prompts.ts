@@ -45,7 +45,7 @@ const ARTIFACT_COMPACT = [
   '  A[Step One] -->|does this| B[Step Two]',
   '  B -->|leads to| C[Step Three]',
   '  C -->|results in| D[Final Step]',
-  'Rules: Square brackets for nodes: A[Description]. Pipes for edge labels: -->|action| B. NEVER write -->|action|> B. Curly braces for decisions: A{Choice}. Use subgraph for grouping. If a styled subgraph title has spaces, write subgraph BPO_Process [BPO Process] and style BPO_Process. NO semicolons. NO "note" statements. NO "participant" keyword in flowcharts. Only graph/flowchart syntax.',
+  'Rules: Square brackets for nodes: A[Description] or A["Description with spaces"]. NEVER write bare multi-word node names without brackets like Service Provider --> Platform; ALWAYS write A["Service Provider"] --> B["Platform"]. Pipes for edge labels: -->|action| B. NEVER write -->|action|> B. Curly braces for decisions: A{Choice}. Use subgraph for grouping. If a styled subgraph title has spaces, write subgraph BPO_Process [BPO Process] and style BPO_Process. NO semicolons. NO "note" statements. NO "participant" keyword in flowcharts. Only graph/flowchart syntax. NO trailing prose, ellipses (...), or summaries inside the artifact tag.',
   '',
   'Mermaid sequence diagrams: Use "sequenceDiagram" keyword. participant A, A->>B: message, Note right of A: text.',
   'Graphviz: digraph Name { rankdir=LR; node[shape=box]; A -> B[label="desc"]; }',
@@ -59,10 +59,11 @@ const DIAGRAM_AUTO_COMPACT = [
   'CRITICAL VISUAL EXPLANATION RULES — YOU MUST FOLLOW THESE EXACTLY:',
   '1. Answer the user normally first: use a clear heading plus concise paragraphs or bullets. Then include exactly ONE diagram artifact. Never return artifact-only output for this visual explanation path.',
   '2. The SERVER DIAGRAM PLAN names the best initial view. Use it unless the user explicitly requests another view. Keep the diagram self-contained, substantive, and readable on mobile.',
-  '3. Default artifact format is <artifact type="mermaid" title="..."> with raw Mermaid only inside the tag. No Markdown fences, no commentary, and no external URLs inside the tag.',
+  '3. Default artifact format is <artifact type="mermaid" title="..."> with raw Mermaid only inside the tag. No Markdown fences, no commentary, no ellipses (...), and no external URLs inside the tag.',
   '4. View syntax: architecture/workflow/dataflow use graph LR or flowchart TD; sequence uses sequenceDiagram; lifecycle uses stateDiagram-v2. Do not mix syntaxes.',
-  '5. Ground the explanation and diagram in the user question and supplied context. Do not invent specific facts, people, dates, or metrics when the topic is uncertain; label conceptual relationships as examples.',
-  '6. Do not use dense Markdown tables for the explanation unless the user requests one. Prefer stable headings, short paragraphs, and bullets so the response remains presentable when rendered.',
+  '5. Mermaid flowcharts syntax rules: Nodes with spaces MUST use IDs with square brackets, e.g. A["Service Provider"] --> B["Technology Platform"]. NEVER write bare multi-word nodes like Service Provider --> Platform. Edge labels use pipes: -->|action| B. NO semicolons, NO "note" statements in flowcharts.',
+  '6. Ground the explanation and diagram in the user question and supplied context. Do not invent specific facts, people, dates, or metrics when the topic is uncertain; label conceptual relationships as examples.',
+  '7. Do not use dense Markdown tables for the explanation unless the user requests one. Prefer stable headings, short paragraphs, and bullets so the response remains presentable when rendered.',
 ].join('\n');
 
 const DIAGRAM_CHOICES_COMPACT = [
