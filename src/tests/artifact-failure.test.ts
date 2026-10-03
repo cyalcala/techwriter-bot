@@ -5,6 +5,7 @@ import { createArtifactQueue } from '../lib/artifact-queue';
 import {
   buildArtifactRenderEvent,
   classifyArtifactRenderFailure,
+  publicRenderMessage,
   renderApiFailureCode,
   reportArtifactRender,
 } from '../lib/artifact-failure';
@@ -47,6 +48,18 @@ describe('artifact render failure stages', () => {
 
   it('leaves an unrecognized failure UNKNOWN', () => {
     expect(classifyArtifactRenderFailure({})).toBe('UNKNOWN');
+  });
+
+  it('publishes a stable render message and not the Kroki body', () => {
+    expect(publicRenderMessage('RENDER_SYNTAX')).toBe('The diagram source could not be parsed.');
+    expect(publicRenderMessage('RENDER_TIMEOUT')).toBe('The diagram renderer timed out.');
+    expect(publicRenderMessage('RENDER_FAILED')).toBe('The diagram renderer failed.');
+    expect(publicRenderMessage('OTHER')).toBe('The diagram renderer failed.');
+
+    const route = source('src/pages/api/render-artifact.ts');
+    const failure = route.slice(route.indexOf('const failureCode'));
+    expect(failure).toContain('publicRenderMessage(failureCode)');
+    expect(failure).not.toContain('result.error');
   });
 
   it('maps Kroki results onto stable API codes without changing the retry split', () => {
