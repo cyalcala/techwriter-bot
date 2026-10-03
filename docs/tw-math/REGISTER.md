@@ -191,7 +191,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-`origin/main` `3864dd8` keeps the us-east Gemini egress and the stable Kroki public error. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download are in that main commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
+`origin/main` `3864dd8` is live at `https://a58fcfc7.tw-bot.pages.dev` and `https://tw-bot.pages.dev`. It keeps the us-east Gemini egress and the stable Kroki public error. The health check after deploy `37118508108` measured Gemini `http_200`. Do not rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV review and diagram PNG, SVG, and PDF download are in that main commit. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
@@ -209,7 +209,7 @@ CAMPAIGN_STATUS: running
 CURRENT_HEAD: `fee6e9a`; `origin/main` `3864dd8`
 CURRENT_BRANCH: `codex/archify-integration` (pushed)
 LAST_SESSION_RESULT: Main `3864dd8` serves JEV review and diagram PNG, SVG, and PDF download. Archify stays sandboxed. Backup branch `backup/local-wip-2026-10-03` is `8b8d9b0` and is not deployed.
-PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
+PROVIDER_STATUS: Production health on `https://a58fcfc7.tw-bot.pages.dev` and `https://tw-bot.pages.dev` after deploy `37118508108`: status `ok`. Gemini `http_200`. Groq, NVIDIA, OpenRouter, and Cloudflare `http_200`. Cerebras `http_402`. JEV available with model `typesafe/jev-1.13`.
 ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR
 NEXT_TASK: Sample one live slow stream past 10 seconds. Do not probe Gemini, tune RAG, start a diagram IR, or merge `backup/local-wip-2026-10-03`.
