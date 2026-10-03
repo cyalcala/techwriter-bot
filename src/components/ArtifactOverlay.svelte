@@ -3,6 +3,7 @@
   import ArtifactPanel from './ArtifactPanel.svelte';
   import type { Artifact, ArtifactType } from '../lib/stream-parser';
   import { exportFormatsFor, exportArtifactAs, downloadBlob } from '../lib/artifact-export';
+  import { DIAGRAM_IMAGE_TYPES, exportDiagramFile, readSvgMarkup } from '../lib/diagram-image-export';
 
   interface Props {
     svg: string;
@@ -164,6 +165,8 @@
 
   let exporting = $state(false);
   let menuOpen = $state(false);
+  let exportNotice = $state('');
+  let previewHost = $state<HTMLDivElement | null>(null);
   const exportFormats = $derived(exportFormatsFor(type));
 
   function rawDownload() {
@@ -176,12 +179,31 @@
   async function runExport(formatId: string) {
     if (exporting) return;
     menuOpen = false;
+    exportNotice = '';
+    const base = (title || 'artifact').replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (formatId === 'source') {
+      rawDownload();
+      return;
+    }
     exporting = true;
     try {
-      const handled = await exportArtifactAs(type, svg || code, (title || 'artifact').replace(/[^a-zA-Z0-9_-]/g, '_'), formatId);
+      if ((formatId === 'png' || formatId === 'svg' || formatId === 'pdf') && DIAGRAM_IMAGE_TYPES.has(type)) {
+        const markup = readSvgMarkup(previewHost, type === 'svg' ? svg : '');
+        if (!markup) {
+          exportNotice = 'Render the preview before downloading an image or PDF.';
+          return;
+        }
+        await exportDiagramFile(formatId, markup, base);
+        return;
+      }
+      const handled = await exportArtifactAs(type, svg || code, base, formatId);
       if (!handled) rawDownload();
     } catch {
-      rawDownload();
+      if ((formatId === 'png' || formatId === 'svg' || formatId === 'pdf') && DIAGRAM_IMAGE_TYPES.has(type)) {
+        exportNotice = 'Image and PDF download are unavailable for this diagram.';
+      } else {
+        rawDownload();
+      }
     } finally {
       exporting = false;
     }
@@ -266,7 +288,11 @@
         </div>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
+      {#if exportNotice}
+        <div class="relative z-10 shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900" aria-live="polite">{exportNotice}</div>
+      {/if}
       <div
+        bind:this={previewHost}
         class="flex-1 bg-[#faf7f2] overflow-auto relative p-2"
         role="region"
         aria-label="Pinch zoom artifact preview"

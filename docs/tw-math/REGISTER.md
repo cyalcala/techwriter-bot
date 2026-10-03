@@ -44,6 +44,7 @@ Not used this session: doubt-driven development for a diagram IR rewrite, perfor
 | After nested close depth | `npm test`: 60 files, 434 passed, 28.35s, exit 0 |
 | After slow-stream notices | `npm test`: 61 files, 437 passed, 20.92s, exit 0 |
 | After JEV integration, unrelated dirt held aside | `npm test`: 62 files, 440 passed, exit 0. `npm run archify:check` checked five static diagrams. |
+| After diagram image and PDF download | `npm test`: 63 files, 447 passed, exit 0. |
 
 Serving path, confirmed from code:
 
@@ -190,7 +191,7 @@ Canonical type map: `normalizeArtifactType` in `src/lib/artifact-types.ts`.
 
 ## Next highest-value problem
 
-Production at `8b800ef` keeps the us-east Gemini egress and now hides Kroki response bodies. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV is on this feature branch and is not what production serves. The requested follow-on is PDF and image download for every generated diagram. The next measurement after that is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
+Production at `8b800ef` keeps the us-east Gemini egress and now hides Kroki response bodies. The last Gemini health result is still `http_429`. Do not probe Gemini, rotate the key, change the model id, change chunk size or top-k, or add a diagram IR. JEV and diagram PNG, SVG, and PDF download are on this feature branch and are not what production serves. Image and PDF export uses the rendered SVG for mermaid, markmap, d2, vega, graphviz, plantuml, flowchart, and svg. Archify stays in the sandboxed frame and still downloads its source. The next measurement is a real transcript longer than 10 seconds. Kroki stage rates stay UNKNOWN until `artifact_render` leaves the browser console.
 
 Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a shutdown.
 
@@ -204,12 +205,12 @@ Do not swap `gemini-2.5-flash` unless the Gemini API deprecations page names a s
 ## Campaign checkpoint
 
 CAMPAIGN_STATUS: running
-CURRENT_HEAD: `f5d665d`, parent `7ea2e6d`; `origin/main` `8b800ef`
+CURRENT_HEAD: diagram image/PDF commit, parent `287253d`; `origin/main` `8b800ef`
 CURRENT_BRANCH: `codex/archify-integration` (not pushed)
-LAST_SESSION_RESULT: JEV review is committed on this branch. Deterministic document checks stay synchronous. `/api/judge` is non-blocking and falls back when the OpenRouter key is missing, `JEV_ENABLED` is `false`, or the call fails. Health reports key presence only. Archify previews stay outside diagram zoom. The parenthesis quote from `origin/main` `357a2fa` is now `7ea2e6d` here. Production does not serve this commit.
+LAST_SESSION_RESULT: JEV review is `f5d665d`. Diagram cards, the desktop gallery, and the mobile overlay can download a rendered SVG as PNG, SVG, or PDF. Archify is unchanged and sandboxed. Production `8b800ef` serves neither JEV nor the diagram downloads.
 PROVIDER_STATUS: Gemini egress live, last measured production result `http_429`. Cerebras `http_402`.
 ACTIVE_TW_MATH: TW-MATH-08 needs a real stream past 10 seconds. TW-MATH-07 server message is measured; stage rates are still UNKNOWN.
 BLOCKED_TW_MATH: TW-MATH-04 diagram IR
-NEXT_TASK: Add PDF and image download for every generated diagram. Then sample one live slow stream. Do not probe Gemini, tune RAG, start a diagram IR, or deploy this branch.
+NEXT_TASK: Sample one live slow stream past 10 seconds. Do not probe Gemini, tune RAG, start a diagram IR, or deploy this branch.
 NEXT_SESSION_BOOT_INSTRUCTION: Read this register. Confirm `origin/main` is `8b800ef` and the Gemini endpoint is the us-east worker. Leave `src/lib/zen-router.ts`, `src/lib/renderer-loader.ts`, `src/lib/prompts.ts`, and `src/lib/markdown.ts` unstaged. Do not restore a desktop key read.
 LAST_UPDATED: 2026-10-03

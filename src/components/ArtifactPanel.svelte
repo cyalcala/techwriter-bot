@@ -3,6 +3,7 @@
   import { loadRenderer, renderCodeArtifact, renderHtmlArtifact, renderSvgArtifact, renderMermaidArtifact, renderReactArtifact, renderKatexArtifact, renderMarkmapArtifact, renderD2Artifact, renderVegaArtifact, renderGraphvizArtifact, renderPlantUMLArtifact, renderFlowchartArtifact, renderGenericKrokiArtifact, renderDeckArtifact, renderDocumentArtifact } from '../lib/renderer-loader';
   import { PREVIEWABLE_ARTIFACT_TYPES } from '../lib/artifact-types';
   import { exportFormatsFor, exportArtifactAs, downloadBlob } from '../lib/artifact-export';
+  import { DIAGRAM_IMAGE_TYPES, exportDiagramFile, readSvgMarkup } from '../lib/diagram-image-export';
   import { formatArtifactRendererError } from '../lib/artifact-error-boundary';
   import { KROKI_RENDERABLE } from '../lib/kroki-renderer';
   import { renderArchifyArtifactFrame } from '../lib/archify-artifact';
@@ -22,6 +23,8 @@
   let renderNonce = $state(0);
   let exporting = $state(false);
   let menuOpen = $state(false);
+  let exportNotice = $state('');
+  let previewHost = $state<HTMLDivElement | null>(null);
   let zoomLevel = $state(100);
   const DIAGRAM_TYPES = new Set(['mermaid', 'svg', 'd2', 'graphviz', 'plantuml', 'flowchart']);
   const isDiagram = $derived(DIAGRAM_TYPES.has(artifact.type));
@@ -195,12 +198,30 @@
   async function runExport(formatId: string) {
     if (exporting) return;
     menuOpen = false;
+    exportNotice = '';
+    if (formatId === 'source') {
+      rawDownload();
+      return;
+    }
     exporting = true;
     try {
+      if ((formatId === 'png' || formatId === 'svg' || formatId === 'pdf') && DIAGRAM_IMAGE_TYPES.has(artifact.type)) {
+        const markup = readSvgMarkup(previewHost, artifact.type === 'svg' ? artifact.code : '');
+        if (!markup) {
+          exportNotice = 'Render the preview before downloading an image or PDF.';
+          return;
+        }
+        await exportDiagramFile(formatId, markup, filenameBase());
+        return;
+      }
       const handled = await exportArtifactAs(artifact.type, artifact.code, filenameBase(), formatId);
       if (!handled) rawDownload();
     } catch {
-      rawDownload();
+      if ((formatId === 'png' || formatId === 'svg' || formatId === 'pdf') && DIAGRAM_IMAGE_TYPES.has(artifact.type)) {
+        exportNotice = 'Image and PDF download are unavailable for this diagram.';
+      } else {
+        rawDownload();
+      }
     } finally {
       exporting = false;
     }
@@ -253,6 +274,9 @@
       </button>
     </div>
   </div>
+  {#if exportNotice}
+    <div class="px-3 py-1.5 text-[11px] text-amber-900 bg-amber-50 border-b border-amber-200" aria-live="polite">{exportNotice}</div>
+  {/if}
 
   {#if !collapsed}
     <div class="p-0 transition-opacity duration-150 {fading ? 'opacity-0' : 'opacity-100'}">
@@ -294,6 +318,7 @@
               </div>
             </div>
           {/if}
+          <div bind:this={previewHost}>
           {#if artifact.type === 'html' || artifact.type === 'react' || artifact.type === 'archify'}
             <div class="artifact-preview-shell artifact-preview-frame w-full">{@html renderedHtml}</div>
           {:else if isDiagram}
@@ -305,6 +330,7 @@
           {:else}
             <div class="artifact-preview-shell p-3 md:p-4 bg-[#fafafa]">{@html renderedHtml}</div>
           {/if}
+          </div>
         {/if}
       {/if}
     </div>

@@ -3,6 +3,7 @@
   import ArtifactOverlay from './ArtifactOverlay.svelte';
   import ArtifactPanel from './ArtifactPanel.svelte';
   import { renderSvgArtifact } from '../lib/renderer-loader';
+  import { DIAGRAM_IMAGE_TYPES, exportDiagramFile, readSvgMarkup } from '../lib/diagram-image-export';
 
   interface Props {
     queue: ArtifactQueue;
@@ -48,8 +49,6 @@
     vega: 'application/json;charset=utf-8',
     archify: 'application/json;charset=utf-8',
   };
-  const SVG_DOWNLOAD_TYPES = new Set(['svg', 'mermaid', 'markmap', 'd2', 'vega', 'graphviz', 'plantuml', 'flowchart']);
-
   $effect(() => {
     if (activeEntry) {
       const all = queue.forMessage(activeEntry.messageIdx);
@@ -68,7 +67,7 @@
   let currentError = $derived(currentEntry?.error || panelRendererError || artifactError);
   let galleryEntries = $derived(allEntries);
   let currentEntryKey = $derived(currentEntry ? artifactEntryKey(currentEntry) : '');
-  let canDownloadRenderedSvg = $derived(currentEntry ? SVG_DOWNLOAD_TYPES.has(currentEntry.artifact.type) : false);
+  let canDownloadRenderedSvg = $derived(currentEntry ? DIAGRAM_IMAGE_TYPES.has(currentEntry.artifact.type) : false);
 
   $effect(() => {
     overlayKey;
@@ -112,82 +111,45 @@
     downloadBlob(entry.artifact.code, mime, `${downloadBaseName(entry)}${extension}`);
   }
 
+  function selectedSvg(entry: ArtifactEntry): string {
+    return readSvgMarkup(panelHost, entry.artifact.type === 'svg' ? entry.artifact.code : '');
+  }
+
   function downloadSvg(entry: ArtifactEntry) {
-    const svg = getSelectedSvgMarkup(entry);
+    const svg = selectedSvg(entry);
     if (!svg) {
       showDownloadNotice('Render the preview before downloading SVG.');
       return;
     }
-    downloadBlob(svg, 'image/svg+xml;charset=utf-8', `${downloadBaseName(entry)}.svg`);
+    void exportDiagramFile('svg', svg, downloadBaseName(entry)).catch(() => {
+      showDownloadNotice('SVG download is unavailable for this artifact.');
+    });
   }
 
   async function downloadPng(entry: ArtifactEntry) {
-    const svg = getSelectedSvgMarkup(entry);
+    const svg = selectedSvg(entry);
     if (!svg) {
       showDownloadNotice('Render the preview before downloading PNG.');
       return;
     }
-
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
     try {
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('SVG image failed to load'));
-        img.src = url;
-      });
-
-      const { width, height } = getSvgDimensions(svg);
-      const scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(width * scale);
-      canvas.height = Math.ceil(height * scale);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas is unavailable');
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 0, 0, width, height);
-
-      const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!png) throw new Error('PNG export failed');
-      downloadBlob(png, 'image/png', `${downloadBaseName(entry)}.png`);
+      await exportDiagramFile('png', svg, downloadBaseName(entry));
     } catch {
       showDownloadNotice('PNG download is unavailable for this artifact.');
-    } finally {
-      URL.revokeObjectURL(url);
     }
   }
 
-  function getSelectedSvgMarkup(entry: ArtifactEntry): string {
-    if (entry.artifact.type === 'svg') return normalizeSvgMarkup(entry.artifact.code);
-    const svg = panelHost?.querySelector('svg') as SVGSVGElement | null;
-    if (!svg) return '';
-    return normalizeSvgMarkup(new XMLSerializer().serializeToString(svg));
-  }
-
-  function normalizeSvgMarkup(value: string): string {
-    const raw = value.trim();
-    const start = raw.search(/<svg[\s>]/i);
-    if (start < 0) return '';
-    const svg = raw.slice(start);
-    const firstTag = svg.slice(0, Math.max(svg.indexOf('>') + 1, 0));
-    if (/\sxmlns=/.test(firstTag)) return svg;
-    return svg.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-
-  function getSvgDimensions(svg: string): { width: number; height: number } {
-    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-    const viewBox = (parsed.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
-    const width = readSvgSize(parsed.getAttribute('width')) || (viewBox.length === 4 ? viewBox[2] : 0) || 1200;
-    const height = readSvgSize(parsed.getAttribute('height')) || (viewBox.length === 4 ? viewBox[3] : 0) || 800;
-    return { width: Math.max(1, width), height: Math.max(1, height) };
-  }
-
-  function readSvgSize(value: string | null): number {
-    if (!value || value.includes('%')) return 0;
-    const parsed = Number.parseFloat(value);
-    return Number.isFinite(parsed) ? parsed : 0;
+  async function downloadPdf(entry: ArtifactEntry) {
+    const svg = selectedSvg(entry);
+    if (!svg) {
+      showDownloadNotice('Render the preview before downloading PDF.');
+      return;
+    }
+    try {
+      await exportDiagramFile('pdf', svg, downloadBaseName(entry));
+    } catch {
+      showDownloadNotice('PDF download is unavailable for this artifact.');
+    }
   }
 
   function downloadBaseName(entry: ArtifactEntry): string {
@@ -275,6 +237,7 @@
           {#if canDownloadRenderedSvg}
             <button onclick={() => currentEntry && downloadSvg(currentEntry)} class="text-[10px] px-2 py-1 rounded-md text-stone-400 hover:text-white hover:bg-white/10 transition-all" aria-label="Download selected artifact SVG">SVG</button>
             <button onclick={() => currentEntry && downloadPng(currentEntry)} class="text-[10px] px-2 py-1 rounded-md text-stone-400 hover:text-white hover:bg-white/10 transition-all" aria-label="Download selected artifact PNG">PNG</button>
+            <button onclick={() => currentEntry && downloadPdf(currentEntry)} class="text-[10px] px-2 py-1 rounded-md text-stone-400 hover:text-white hover:bg-white/10 transition-all" aria-label="Download selected artifact PDF">PDF</button>
           {/if}
           <button onclick={onclose} class="text-[10px] px-2 py-1 rounded-md text-stone-400 hover:text-white hover:bg-white/10 transition-all" aria-label="Close panel (Esc)">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
