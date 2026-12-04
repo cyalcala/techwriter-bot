@@ -1,0 +1,20 @@
+[package]
+name = "tw-math-core"
+description = "Deterministic, I/O-free documentation analysis core for techwriter-bot (OpenAPI, artifacts, RAG chunking, linting)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tw-verified-core.workspace = true
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

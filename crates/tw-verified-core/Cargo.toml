@@ -1,0 +1,17 @@
+[package]
+name = "tw-verified-core"
+description = "Zero-dependency, Charon/Aeneas-extractable kernels: security policy, artifact state machine, chunk-window math. Proved in Lean 4 + Mathlib (proofs/tw-math-lean)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "tw_verified_core"
+path = "src/lib.rs"
+
+[dependencies]

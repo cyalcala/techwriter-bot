@@ -1,0 +1,10 @@
+Here is a diagram:
+<artifact type="mermaid" title="Flow">
+graph TD
+  A --> B
+</artifact>
+and nested html:
+<artifact type="html" placement="side"><div><artifact type="svg"><svg/></artifact></div></artifact>
+trailing text, then an unclosed one:
+<artifact type="code" language="rust">
+fn main() {}

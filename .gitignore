@@ -50,3 +50,16 @@ graphify-out/graph.html
 __pycache__/
 *.pyc
 .venv/
+
+# rust
+/target/
+
+# lean (rebuildable)
+/proofs/tw-math-lean/.lake/
+
+*.llbc
+/target-charon/
+/target-kani/
+/target-*/
+/proofs/**/.lake/
+.lake/
