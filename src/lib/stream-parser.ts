@@ -1,6 +1,7 @@
 import { getDefaultArtifactTitle, normalizeArtifactType } from './artifact-types';
 import { normalizeArtifactSource } from './diagram-source-normalizer';
 import { KROKI_RENDERABLE } from './kroki-renderer';
+import { step, type ArtifactState, type TagEvent } from './verified/artifact';
 
 export type ArtifactType = 'code' | 'html' | 'svg' | 'mermaid' | 'react' | 'katex' | 'markmap' | 'd2' | 'vega' | 'graphviz' | 'plantuml' | 'flowchart' | 'deck' | 'document' | string;
 export type ArtifactPlacement = 'inline' | 'side' | 'modal';
@@ -13,8 +14,6 @@ export interface Artifact {
   code: string;
   language?: string;
 }
-
-type ParserState = 'normal' | 'in_artifact_body';
 
 const ARTIFACT_OPEN_RE = /<\w*rtifact\s+type="([\w-]+)"(?:\s+placement="(\w+)")?(?:\s+title="([^"]*)")?(?:\s+language="([^"]*)")?\s*\/?>/i;
 const ARTIFACT_OPEN_START_RE = /<\w*rtifact\b/i;
@@ -51,14 +50,13 @@ function trailingArtifactTagPrefixLength(text: string): number {
 }
 
 export class ArtifactStreamParser {
-  private state: ParserState = 'normal';
+  private artifactState: ArtifactState = { kind: 'normal' };
   private artifactBuf = '';
   private mainBuf = '';
   private currentArtifact: Partial<Artifact> = {};
   private onArtifactComplete: (artifact: Artifact) => void;
   private onMainText: (text: string) => void;
   private artifactCounter = 0;
-  private artifactDepth = 0;
   private artifactBodyTagBuf = '';
   private explicitTitle: string | undefined;
 
@@ -71,12 +69,12 @@ export class ArtifactStreamParser {
   }
 
   feed(tokens: string) {
-    let remaining = this.state === 'normal' ? this.mainBuf + tokens : this.artifactBodyTagBuf + tokens;
-    if (this.state === 'normal') this.mainBuf = '';
+    let remaining = this.artifactState.kind === 'normal' ? this.mainBuf + tokens : this.artifactBodyTagBuf + tokens;
+    if (this.artifactState.kind === 'normal') this.mainBuf = '';
     else this.artifactBodyTagBuf = '';
 
     while (remaining.length > 0) {
-      if (this.state === 'normal') {
+      if (this.artifactState.kind === 'normal') {
         const openIdx = remaining.search(ARTIFACT_OPEN_START_RE);
         if (openIdx === -1) {
           const pendingLength = trailingArtifactTagPrefixLength(remaining);
@@ -111,9 +109,10 @@ export class ArtifactStreamParser {
             language: match[4] || undefined,
           };
           this.artifactBuf = '';
-          this.artifactDepth = 0;
           this.artifactBodyTagBuf = '';
-          this.state = 'in_artifact_body';
+          const ev: TagEvent = /\/\s*>$/.test(tagStr) ? 'open-self-closing' : 'open';
+          const [next] = step(this.artifactState, ev);
+          this.artifactState = next;
           remaining = remaining.slice(closeIdx + 1);
         } else {
           this.emitMain(tagStr);
@@ -127,20 +126,20 @@ export class ArtifactStreamParser {
           this.artifactBuf += remaining.slice(0, textEnd);
           this.artifactBodyTagBuf = remaining.slice(textEnd);
           remaining = '';
-        } else if (boundary.kind === 'open') {
-          this.artifactBuf += remaining.slice(0, boundary.end);
-          if (!boundary.selfClosing) this.artifactDepth += 1;
-          remaining = remaining.slice(boundary.end);
-        } else if (this.artifactDepth > 0) {
-          this.artifactBuf += remaining.slice(0, boundary.end);
-          this.artifactDepth -= 1;
-          remaining = remaining.slice(boundary.end);
         } else {
-          this.artifactBuf += remaining.slice(0, boundary.start);
-          remaining = remaining.slice(boundary.end);
-          this.emitArtifact();
-          this.state = 'normal';
-          this.artifactBodyTagBuf = '';
+          const ev: TagEvent = boundary.kind === 'close'
+            ? 'close'
+            : boundary.selfClosing ? 'open-self-closing' : 'open';
+          const [next, action] = step(this.artifactState, ev);
+          this.artifactState = next;
+          if (action === 'emit') {
+            this.artifactBuf += remaining.slice(0, boundary.start);
+            remaining = remaining.slice(boundary.end);
+            this.emitArtifact();
+          } else {
+            this.artifactBuf += remaining.slice(0, boundary.end);
+            remaining = remaining.slice(boundary.end);
+          }
         }
       }
     }
@@ -148,17 +147,16 @@ export class ArtifactStreamParser {
 
   private findNextArtifactBoundary(text: string): { kind: 'open' | 'close'; start: number; end: number; selfClosing?: boolean } | null {
     ARTIFACT_BODY_TAG_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = ARTIFACT_BODY_TAG_RE.exec(text)) !== null) {
-      const tag = match[0];
-      if (ARTIFACT_CLOSE_RE.test(tag)) {
-        return { kind: 'close', start: match.index, end: match.index + tag.length };
-      }
-      if (ARTIFACT_OPEN_RE.test(tag)) {
-        return { kind: 'open', start: match.index, end: match.index + tag.length, selfClosing: /\/\s*>$/.test(tag) };
-      }
+    const match = ARTIFACT_BODY_TAG_RE.exec(text);
+    if (!match) return null;
+    const tag = match[0];
+    if (ARTIFACT_CLOSE_RE.test(tag)) {
+      return { kind: 'close', start: match.index, end: match.index + tag.length };
     }
-    return null;
+    // Kernel / Rust-scanner semantics: any artifact-named open tag inside a body
+    // counts as a nested Open, even without a type attribute. Only a `/>` tag is
+    // self-closing and leaves the depth unchanged.
+    return { kind: 'open', start: match.index, end: match.index + tag.length, selfClosing: /\/\s*>$/.test(tag) };
   }
 
   private emitMain(text: string) {
@@ -202,11 +200,11 @@ export class ArtifactStreamParser {
     this.explicitTitle = undefined;
 
     this.onArtifactComplete(artifact);
-    this.artifactDepth = 0;
+    this.artifactState = { kind: 'normal' };
   }
 
   flush() {
-    if (this.state === 'in_artifact_body') {
+    if (this.artifactState.kind === 'body') {
       this.artifactBuf += this.artifactBodyTagBuf;
       this.artifactBodyTagBuf = '';
       if (this.artifactBuf.trim().length > 0) {
@@ -214,22 +212,20 @@ export class ArtifactStreamParser {
       }
     }
     this.emitMain(this.mainBuf);
-    this.state = 'normal';
+    this.artifactState = { kind: 'normal' };
     this.artifactBuf = '';
     this.artifactBodyTagBuf = '';
     this.mainBuf = '';
     this.currentArtifact = {};
-    this.artifactDepth = 0;
     this.explicitTitle = undefined;
   }
 
   reset() {
-    this.state = 'normal';
+    this.artifactState = { kind: 'normal' };
     this.artifactBuf = '';
     this.artifactBodyTagBuf = '';
     this.mainBuf = '';
     this.currentArtifact = {};
-    this.artifactDepth = 0;
     this.explicitTitle = undefined;
   }
 

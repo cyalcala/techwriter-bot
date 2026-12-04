@@ -31,8 +31,8 @@ repeat finished slices.
 | # | Branch | Status | PR |
 | --- | --- | --- | --- |
 | 1 | `feat/wire-verified-security-policy` | merged, deployed 2026-12-04 | [#4](https://github.com/cyalcala/techwriter-bot/pull/4) |
-| 2 | `feat/wire-verified-quota` | see PR | — |
-| 3 | `feat/wire-verified-artifact-parser` | pending | — |
+| 2 | `feat/wire-verified-quota` | merged, deployed 2026-12-04 | [#5](https://github.com/cyalcala/techwriter-bot/pull/5) |
+| 3 | `feat/wire-verified-artifact-parser` | see PR | — |
 | 4 | `feat/wire-verified-rag-chunker` | pending | — |
 | 5 | `feat/wire-rust-document-tools` | pending | — |
 | 6 | `feat/math-provider-cascade` | pending | — |
@@ -68,6 +68,24 @@ repeat finished slices.
   opt-in and costs one put per allowed request; Durable Objects would be the atomic option and are not used (free tier).
 * Unchanged on purpose: daily counters in `chat.ts`/`embed.ts` (they count denied requests too); the shared memory
   cap means a flood of distinct keys can evict older counters (bounded memory beats unbounded Maps).
+
+### Slice 3: artifact stream parser (TW-MATH-01..03)
+
+* `src/lib/verified/artifact.ts`: port of `step`, `run` and the 34-spelling kind table. `ArtifactStreamParser`
+  keeps one `ArtifactState` changed only by `step()`, replacing the old `state` + `artifactDepth` pair.
+* **Intentional fix:** inside a body, an artifact-named open tag without a `type` (e.g. `<artifact>`) is now a
+  nested open, as in the kernel and the Rust scanner. Before, its `</artifact>` closed the outer artifact early and
+  the real outer close leaked into the chat text.
+* Parity: 20 step rows, 300 random event runs, 34 kinds (and `normalizeArtifactType` agrees on all 34), 14 adversarial
+  streams through the Rust `ArtifactParser`, each fed whole, in 1-char and 7-char chunks and at 3 cut points:
+  same main text, same artifact count. Exactly-once, flush-after-close, reset mid-artifact (cancellation),
+  60-level nesting and a 4,000-line Unicode/Tagalog body are tested.
+* Mutation: 6/6 on the port, 2/3 on the parser wiring. The survivor (`action === 'emit'` → `!== 'continue'`) is
+  equivalent, because `step` never returns `begin` from a body state.
+* Documented string-layer difference (not proved): TS accepts `<ARTIFACT TYPE="HTML">` (case-insensitive header);
+  the Rust header parser does not. TS behaviour is kept. `flush()` still shows an unclosed artifact at end of
+  stream; Rust reports the same artifact with `complete = false`.
+* Not added: a body-size cap. Rust caps at 4 MiB; TS bodies are bounded by the provider `max_tokens` (≤ 4,096).
 
 ## Privacy and budget decisions
 
