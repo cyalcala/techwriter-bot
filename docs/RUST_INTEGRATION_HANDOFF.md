@@ -35,7 +35,7 @@ repeat finished slices.
 | 3 | `feat/wire-verified-artifact-parser` | merged, deployed 2026-12-04 | [#6](https://github.com/cyalcala/techwriter-bot/pull/6) |
 | 4 | `feat/wire-verified-rag-chunker` | merged, deployed 2026-12-04 | [#7](https://github.com/cyalcala/techwriter-bot/pull/7) |
 | 5 | `feat/wire-rust-document-tools` | merged, deployed 2026-12-04 | [#8](https://github.com/cyalcala/techwriter-bot/pull/8) |
-| 6 | `feat/math-provider-cascade` | see PR | — |
+| 6 | `feat/math-provider-cascade` | merged, deployed 2026-12-04 | [#9](https://github.com/cyalcala/techwriter-bot/pull/9) |
 
 ### Slice 1: security policy (TW-SEC-01..03)
 
@@ -145,6 +145,27 @@ The router's remaining risks are budget and boundedness, not arithmetic, so no R
 * Remaining KV writes per chat (all read back, so kept): telemetry (`provider-telemetry.ts`), the token counter
   (`token-counter.ts`) and reputation (`chat.ts`). The judge model is OpenRouter `typesafe/jev-1.13`; check its
   pricing before relying on it.
+
+## Final state (2026-12-04, main 1b59582)
+
+| Gate | Result |
+| --- | --- |
+| `npm test` | 70 files, 575 passed (baseline 480) |
+| `cargo test --workspace` | 99 passed (baseline 94); clippy `-D warnings`, wasm32 check pass |
+| `scripts/verify-formal.sh` | all PASS: Lean 839 s (cold Mathlib rebuild), axioms only propext/Classical.choice/Quot.sound; Kani 207 s; Verus 22+15+17 verified, 0 errors; TLC 21 s |
+| `scripts/lean-regen.sh --check` | committed Types.lean/Funs.lean match the Rust source |
+| Kernel/proof/spec drift | `git diff 29b1e7e -- crates/*/src proofs specs` is empty, so the Verus mirrors need no resync |
+| Production | `/` 200; `/api/health` 200 `auth_required`; cross-site `POST /api/chat` 403; `TRACE` 405 |
+
+No feature flags were added. Every slice was a behaviour-preserving change or a strict, tested fix, so there is
+nothing to enable.
+
+## Open decisions for Cy
+
+1. A free replacement for `openrouter-fast` (paid `meta-llama/llama-3.1-8b-instruct`, unreachable since slice 6), or
+   delete the entry.
+2. The judge model `typesafe/jev-1.13` (`src/lib/judgment/client.ts`) goes through OpenRouter. Check its price.
+3. Turnstile on `summarize` and `render-artifact` (slice 1 gap), which needs a client widget.
 
 ## Privacy and budget decisions
 
