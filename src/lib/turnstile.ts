@@ -1,3 +1,5 @@
+import { turnstileDecision, type VerifyOutcome } from './verified/policy';
+
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 export interface TurnstileOptions {
@@ -39,11 +41,17 @@ export async function verifyTurnstile(
   const opts: TurnstileOptions = typeof options === 'number' ? { timeoutMs: options } : options;
   const timeoutMs = opts.timeoutMs ?? 2000;
 
-  if (!secret) return true;
-  if (typeof token !== 'string' || !token) return !opts.required;
+  const secretConfigured = !!secret;
+  const tokenPresent = typeof token === 'string' && token.length > 0;
+
+  // No secret or no token: verification is never attempted, so never call fetch.
+  if (!secret || typeof token !== 'string' || !token) {
+    return turnstileDecision(secretConfigured, tokenPresent, !!opts.required, 'not-attempted');
+  }
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let outcome: VerifyOutcome = 'failure';
   try {
     const formData = new FormData();
     formData.append('secret', secret);
@@ -53,12 +61,15 @@ export async function verifyTurnstile(
       body: formData,
       signal: ctrl.signal,
     });
-    if (!r.ok) return false;
-    const d = await r.json() as { success?: unknown };
-    return d?.success === true;
+    if (r.ok) {
+      const d = await r.json() as { success?: unknown };
+      outcome = d?.success === true ? 'success' : 'failure';
+    }
   } catch {
-    return false;
+    outcome = 'failure';
   } finally {
     clearTimeout(timer);
   }
+
+  return turnstileDecision(secretConfigured, tokenPresent, !!opts.required, outcome);
 }

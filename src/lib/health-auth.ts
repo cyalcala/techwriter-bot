@@ -1,3 +1,5 @@
+import { healthDeepAllowed, pickHealthSecret } from './verified/policy';
+
 function readEnvString(env: Record<string, unknown>, key: string): string {
   const value = env[key];
   return typeof value === 'string' ? value.trim() : '';
@@ -22,12 +24,18 @@ export function getHealthSecret(env: Record<string, unknown>): string {
  * neither configured the deep check is disabled for everyone.
  */
 export function isHealthAuthorized(headers: Headers, env: Record<string, unknown>): boolean {
+  const healthTokenSet = readEnvString(env, 'HEALTH_TOKEN').length > 0;
+  const statsPasswordSet = readEnvString(env, 'STATS_PASSWORD').length > 0;
+  const secret = pickHealthSecret(healthTokenSet, statsPasswordSet);
+
   const expected = getHealthSecret(env);
-  if (!expected) return false;
 
   const bearer = (headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || '';
   const explicit = headers.get('x-health-token')?.trim() || '';
   const provided = bearer || explicit;
 
-  return provided ? safeEquals(provided, expected) : false;
+  const credentialPresent = provided.length > 0;
+  const credentialMatches = credentialPresent && safeEquals(provided, expected);
+
+  return healthDeepAllowed(secret, credentialPresent, credentialMatches);
 }
