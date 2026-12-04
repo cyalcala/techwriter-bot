@@ -1,15 +1,17 @@
+# Keep the /* block identical to src/lib/security-headers.ts (src/tests/security-headers.test.ts
+# enforces parity). Pages applies this file to static assets; the Astro middleware applies
+# the same set to server-rendered pages and API responses.
 /*
-  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; connect-src 'self' https: wss:; frame-src 'self' blob: data: https:; worker-src 'self' blob:
   X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://esm.sh https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://webcontainer.io blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; connect-src 'self' https://api.cerebras.ai https://api.groq.com https://generativelanguage.googleapis.com https://integrate.api.nvidia.com https://openrouter.ai https://challenges.cloudflare.com https://webcontainer.io wss://*.webcontainer.io; img-src 'self' data: blob:; frame-src 'self' blob:;
+  Strict-Transport-Security: max-age=31536000
 
 /api/*
-  X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
 
 /diagrams/*

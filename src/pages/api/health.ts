@@ -3,6 +3,7 @@ import { env as cfGlobalEnv } from 'cloudflare:workers';
 import { apiError, createRequestId, jsonResponse } from '../../lib/api-response';
 import { checkAppVersion } from '../../lib/app-version';
 import { readEnvKeys } from '../../lib/env-reader';
+import { isHealthAuthorized } from '../../lib/health-auth';
 import { checkProvidersHealth, toPublicProviderHealth } from '../../lib/provider-health';
 import { ZEN_REGISTRY } from '../../lib/providers';
 
@@ -26,9 +27,21 @@ function positiveInt(value: unknown, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export const GET: APIRoute = async ({ locals }) => {
+const NO_STORE = { 'Cache-Control': 'no-store, private' };
+
+export const GET: APIRoute = async ({ request, locals }) => {
   const requestId = createRequestId();
   const env = loadEnv(locals);
+
+  // The provider-pinging check spends real Gemini/Groq/etc. quota, so anonymous
+  // callers only get a free liveness answer that touches no provider.
+  if (!isHealthAuthorized(request.headers, env)) {
+    return jsonResponse({
+      status: 'ok',
+      generatedAt: new Date().toISOString(),
+      deepChecks: 'auth_required',
+    }, { requestId, headers: NO_STORE });
+  }
 
   try {
     const timeoutMs = positiveInt(env.HEALTH_PING_TIMEOUT_MS, 5000);
@@ -50,7 +63,7 @@ export const GET: APIRoute = async ({ locals }) => {
         model: typeof env.JEV_MODEL === 'string' ? env.JEV_MODEL : 'typesafe/jev-1.13',
       },
       providers: publicProviders,
-    }, { requestId, status: activeProviders > 0 && !version.mismatch ? 200 : 503 });
+    }, { requestId, status: activeProviders > 0 && !version.mismatch ? 200 : 503, headers: NO_STORE });
   } catch {
     return apiError({
       requestId,
@@ -58,6 +71,7 @@ export const GET: APIRoute = async ({ locals }) => {
       code: 'HEALTH_CHECK_FAILED',
       message: 'Health check failed.',
       retryable: true,
+      headers: NO_STORE,
     });
   }
 };

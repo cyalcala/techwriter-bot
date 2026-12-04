@@ -316,8 +316,6 @@ src/
     ├── reputation.ts            # User scoring + tier system
     ├── token-counter.ts         # Budget enforcement
     └── session-persist.ts       # Legacy browser-content cleanup
-supabase/
-└── schema.sql                   # pgvector RAG schema
 ```
 
 ---
