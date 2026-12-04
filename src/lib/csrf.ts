@@ -1,3 +1,5 @@
+import { csrfAllows, toFetchSite, toMethod, toOriginCheck } from './verified/policy';
+
 const DEFAULT_ORIGINS = [
   'https://tw-bot.pages.dev',
   'https://techwriter-bot.pages.dev',
@@ -8,24 +10,8 @@ const DEFAULT_ORIGINS = [
   'http://127.0.0.1:3000',
 ];
 
-// Methods that can change state. Safe methods carry no CSRF risk and browsers
-// legitimately omit Origin/Referer on them.
-const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
 export function checkCSRF(request: Request, allowed?: string[]): boolean {
   const origins = allowed || DEFAULT_ORIGINS;
-  const origin = request.headers.get('origin');
-  const referer = request.headers.get('referer');
-  if (!origin && !referer) {
-    // No Origin and no Referer. Browsers always attach Origin to a same-origin
-    // POST, so this is either a non-browser client or a request whose headers
-    // were stripped. Reject it on state-changing methods unless the browser
-    // itself vouches that it is same-origin via Fetch Metadata (a forbidden
-    // header that page scripts cannot set).
-    if (!STATE_CHANGING_METHODS.has(request.method.toUpperCase())) return true;
-    const site = request.headers.get('sec-fetch-site');
-    return site === 'same-origin';
-  }
 
   // The origin actually serving this request. In production the page and the
   // /api/* route are the same host, so a request whose Origin matches this is
@@ -37,14 +23,14 @@ export function checkCSRF(request: Request, allowed?: string[]): boolean {
   let selfOrigin: string | null = null;
   try { selfOrigin = new URL(request.url).origin; } catch {}
 
-  const ok = (url: string) => {
-    try {
-      const o = new URL(url).origin;
-      if (selfOrigin && o === selfOrigin) return true;
-      return origins.includes(o);
-    } catch { return false; }
-  };
-  if (origin && !ok(origin)) return false;
-  if (referer && !ok(referer)) return false;
-  return true;
+  const method = toMethod(request.method);
+  const origin = toOriginCheck(request.headers.get('origin'), selfOrigin, origins);
+  const referer = toOriginCheck(request.headers.get('referer'), selfOrigin, origins);
+  const site = toFetchSite(request.headers.get('sec-fetch-site'));
+
+  // Intentional tightening: the proved kernel treats every method outside
+  // GET/HEAD/OPTIONS/POST/PUT/PATCH/DELETE (TRACE, CONNECT, custom verbs) as
+  // state-changing. With no Origin/Referer such a request is now rejected
+  // unless the browser vouches `Sec-Fetch-Site: same-origin`.
+  return csrfAllows(method, origin, referer, site);
 }
