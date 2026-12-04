@@ -2,6 +2,7 @@ import { embedChunks, validateDocument, type EmbedProgress } from './embed-pipel
 import { extractDocumentText } from './document-parsers';
 import { storeVectors, getStoredVectors } from './rag-db';
 import { searchInWorker } from './sim-search';
+import { paramsValid, nextStart, chooseEnd } from './verified/chunker';
 
 export type UploadState = 'idle' | 'uploading' | 'done' | 'error';
 
@@ -89,20 +90,25 @@ function headingForLine(lines: string[], line: number): string | undefined {
 
 // Paragraph/heading-aware chunking: cut on blank-line boundaries when one
 // falls within the size window (keeps semantic units intact), else fall
-// back to the nearest newline/space, else a hard cut. Chunks are pure
-// slices of the source so line/heading citations stay accurate. Returns a
+// back to the nearest newline/space, else a hard cut. Spans are pure slices
+// of the source so line/heading citations stay accurate. Returns a
 // `truncated` flag when the document exceeds maxChunks so the UI can say so
 // instead of silently dropping content.
-export function chunkDocument(
+export function chunkSpans(
   text: string,
-  filename: string,
   chunkSize: number = 700,
   overlap: number = 120,
   maxChunks: number = 500,
-): { chunks: DocumentChunk[]; truncated: boolean } {
-  const chunks: DocumentChunk[] = [];
-  const safeName = safeFilename(filename);
-  const lines = text.split(/\r?\n/);
+): { spans: Array<{ start: number; end: number }>; truncated: boolean } {
+  let size = Number.isFinite(chunkSize) ? Math.floor(chunkSize) : 700;
+  if (size < 1) size = 700;
+  let ov = Number.isFinite(overlap) ? Math.max(0, Math.floor(overlap)) : 120;
+  if (ov >= size) ov = size - 1;
+  const max = Number.isFinite(maxChunks) ? Math.max(0, Math.floor(maxChunks)) : 500;
+  // Normalised so the proved window preconditions hold (size > 0, overlap < size).
+  if (!paramsValid(size, ov)) throw new RangeError('chunk parameters not normalised');
+
+  const spans: Array<{ start: number; end: number }> = [];
 
   // Preferred cut points = offset at the start of each new paragraph.
   const cutPoints: number[] = [];
@@ -114,20 +120,17 @@ export function chunkDocument(
   let truncated = false;
 
   while (start < text.length) {
-    if (chunks.length >= maxChunks) { truncated = true; break; }
+    if (spans.length >= max) { truncated = true; break; }
 
-    const hardEnd = Math.min(start + chunkSize, text.length);
+    const hardEnd = Math.min(start + size, text.length);
     let end: number;
     if (hardEnd >= text.length) {
       end = text.length;
     } else {
-      let cut = -1;
-      for (const c of cutPoints) {
-        if (c > start && c <= hardEnd) cut = c;
-        else if (c > hardEnd) break;
-      }
-      if (cut > start) {
-        end = cut;
+      // Last paragraph cut in (start, hardEnd], as in chooseEnd; hardEnd when none.
+      const hasCut = cutPoints.some((c) => c > start && c <= hardEnd);
+      if (hasCut) {
+        end = chooseEnd(start, hardEnd, cutPoints);
       } else {
         let br = text.lastIndexOf('\n', hardEnd);
         if (br <= start) br = text.lastIndexOf(' ', hardEnd);
@@ -135,28 +138,61 @@ export function chunkDocument(
       }
     }
 
-    const chunk = text.slice(start, end);
-    if (chunk.trim()) {
-      const startLine = lineForOffset(text, start);
-      chunks.push({
-        text: chunk,
-        filename: safeName,
-        startLine,
-        endLine: lineForOffset(text, Math.max(start, end - 1)),
-        heading: headingForLine(lines, startLine),
-      });
+    // Never split a surrogate pair: pull back before a trailing high
+    // surrogate, or (when that would leave an empty window) extend past it so
+    // a single astral char may exceed the size by one code unit.
+    if (end < text.length) {
+      const last = text.charCodeAt(end - 1);
+      if (last >= 0xd800 && last <= 0xdbff) {
+        if (end - 1 > start) end -= 1;
+        else end += 1;
+      }
+    }
+
+    if (text.slice(start, end).trim()) {
+      spans.push({ start, end });
     }
 
     if (end >= text.length) break;
-    // Advance to the next chunk start. A full-size chunk overlaps the previous
-    // one by `overlap` for context continuity. But when a paragraph boundary
-    // forced an early `end` (a chunk shorter than the overlap), continue from
-    // `end` itself: overlapping backwards would re-cut the same early boundary
-    // (chunk spam), while striding forward by chunkSize-overlap would skip
-    // [end, start+stride] and drop it from the index. Continuing at `end` keeps
-    // the text contiguous with no loss and no duplication.
-    start = (end - start >= overlap) ? end - overlap : end;
+    // Advance via nextStart (crates/tw-verified-core/src/chunker.rs TW-MATH-04):
+    // keep `overlap` offsets of context when the window is longer than the
+    // overlap, otherwise continue at `end`. Its strict `>` means a window that
+    // is exactly `overlap` long still advances, so the loop always progresses.
+    let next = nextStart(start, end, ov);
+    if (next < text.length) {
+      const code = text.charCodeAt(next);
+      if (code >= 0xdc00 && code <= 0xdfff) {
+        next = next - 1 > start ? next - 1 : next + 1;
+      }
+    }
+    if (next <= start) break;
+    start = next;
   }
+
+  return { spans, truncated };
+}
+
+export function chunkDocument(
+  text: string,
+  filename: string,
+  chunkSize: number = 700,
+  overlap: number = 120,
+  maxChunks: number = 500,
+): { chunks: DocumentChunk[]; truncated: boolean } {
+  const { spans, truncated } = chunkSpans(text, chunkSize, overlap, maxChunks);
+  const safeName = safeFilename(filename);
+  const lines = text.split(/\r?\n/);
+
+  const chunks: DocumentChunk[] = spans.map(({ start, end }) => {
+    const startLine = lineForOffset(text, start);
+    return {
+      text: text.slice(start, end),
+      filename: safeName,
+      startLine,
+      endLine: lineForOffset(text, Math.max(start, end - 1)),
+      heading: headingForLine(lines, startLine),
+    };
+  });
 
   return { chunks, truncated };
 }
