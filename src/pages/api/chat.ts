@@ -20,20 +20,18 @@ import { logTokenUsage, estimateTokens, isWithinBudget } from '../../lib/token-c
 import { apiError, createRequestId } from '../../lib/api-response';
 import { getRequestLimits, sanitizeChatInput } from '../../lib/request-limits';
 import { kvKey } from '../../lib/kv-prefix';
+import { consumeQuota } from '../../lib/quota';
 import { startCleanupInterval } from '../../lib/runtime-interval';
 import { checkCSRF } from '../../lib/csrf';
 import { isTurnstileRequired, verifyTurnstile } from '../../lib/turnstile';
 import { parseProviderFaultInjection } from '../../lib/provider-fault-injection';
 
-const rateLimits = new Map<string, { count: number; reset: number }>();
-const RATE_WINDOW = 60_000;
 const dailyUsage = new Map<string, number>();
 let dailyReset = Date.now() + 86400000;
 
 if (typeof setInterval !== 'undefined') {
   startCleanupInterval(() => {
     const now = Date.now();
-    for (const [k, v] of rateLimits) { if (now > v.reset) rateLimits.delete(k); }
     if (now > dailyReset) { dailyUsage.clear(); dailyReset = now + 86400000; }
   }, 60_000);
 }
@@ -53,14 +51,6 @@ function validateMessages(msgs: any[]): boolean {
     if (typeof m.content !== 'string') return false;
   }
   return true;
-}
-
-function checkRateLimit(ip: string, limit: number): boolean {
-  const now = Date.now();
-  const e = rateLimits.get(ip);
-  if (!e || now > e.reset) { rateLimits.set(ip, { count: 1, reset: now + RATE_WINDOW }); return true; }
-  if (e.count >= limit) return false;
-  e.count++; return true;
 }
 
 function sanitizeInput(input: any, maxChars: number): any {
@@ -118,8 +108,9 @@ export const POST: APIRoute = async (ctx) => {
   if (!checkCSRF(request)) {
     return apiError({ requestId: rid, status: 403, code: 'FORBIDDEN', message: 'Request origin is not allowed.' });
   }
-  if (!checkRateLimit(ip, limits.rateLimitPerMinute)) {
-    return apiError({ requestId: rid, status: 429, code: 'RATE_LIMITED', message: 'Too many requests. Please wait and try again.', retryable: true, retryAfter: 60 });
+  const quota = await consumeQuota({ scope: 'chat', key: ip, limit: limits.rateLimitPerMinute, windowMs: 60_000 });
+  if (!quota.allowed) {
+    return apiError({ requestId: rid, status: 429, code: 'RATE_LIMITED', message: 'Too many requests. Please wait and try again.', retryable: true, retryAfter: quota.retryAfter });
   }
 
   const devIPs = (env.DEV_IPS || '').split(',').map((s: string) => s.trim()).filter(Boolean);

@@ -1,4 +1,5 @@
 import { kvKey } from './kv-prefix';
+import { quotaStep, retryAfterSecs, validateQuotaConfig, type QuotaWindow } from './verified/quota';
 
 /**
  * Small fixed-window quota helper for API routes.
@@ -40,7 +41,7 @@ export const RENDER_RATE_LIMIT_PER_MINUTE = 40;
 export const SUMMARIZE_RATE_LIMIT_PER_MINUTE = 15;
 
 const MAX_TRACKED_KEYS = 5000;
-const memory = new Map<string, { count: number; reset: number }>();
+const memory = new Map<string, QuotaWindow>();
 
 export function resetQuotaMemory(): void {
   memory.clear();
@@ -54,7 +55,7 @@ export function getClientIp(request: Request): string {
 
 function purgeExpired(now: number): void {
   if (memory.size < MAX_TRACKED_KEYS) return;
-  for (const [k, v] of memory) if (now >= v.reset) memory.delete(k);
+  for (const [k, v] of memory) if (now >= v.resetAt) memory.delete(k);
   // Still over budget (a flood of distinct keys inside one window): drop oldest.
   while (memory.size >= MAX_TRACKED_KEYS) {
     const first = memory.keys().next().value;
@@ -66,18 +67,19 @@ function purgeExpired(now: number): void {
 export async function consumeQuota(options: QuotaOptions): Promise<QuotaResult> {
   const now = options.now ?? Date.now();
   const { scope, key, limit, windowMs } = options;
+  validateQuotaConfig(limit, windowMs);
   const memKey = `${scope}:${key}`;
 
   let entry = memory.get(memKey);
-  if (!entry || now >= entry.reset) {
+  if (!entry || now >= entry.resetAt) {
     purgeExpired(now);
-    entry = { count: 0, reset: now + windowMs };
-    memory.set(memKey, entry);
+    entry = { count: 0, resetAt: 0 };
   }
-  if (entry.count >= limit) {
-    return { allowed: false, retryAfter: Math.max(1, Math.ceil((entry.reset - now) / 1000)) };
+  const decision = quotaStep(entry, now, limit, windowMs);
+  memory.set(memKey, decision.window);
+  if (!decision.allowed) {
+    return { allowed: false, retryAfter: decision.retryAfterSecs };
   }
-  entry.count++;
 
   const env = options.env ?? {};
   const kv = options.kv;
@@ -87,8 +89,7 @@ export async function consumeQuota(options: QuotaOptions): Promise<QuotaResult> 
     try {
       const current = Number.parseInt((await kv.get(kvName)) ?? '0', 10) || 0;
       if (current >= limit) {
-        const retryAfter = Math.max(1, Math.ceil(((windowIndex + 1) * windowMs - now) / 1000));
-        return { allowed: false, retryAfter };
+        return { allowed: false, retryAfter: retryAfterSecs((windowIndex + 1) * windowMs - now) };
       }
       // KV requires expirationTtl >= 60 seconds.
       await kv.put(kvName, String(current + 1), { expirationTtl: Math.max(60, Math.ceil(windowMs / 1000) * 2) });

@@ -30,8 +30,8 @@ repeat finished slices.
 
 | # | Branch | Status | PR |
 | --- | --- | --- | --- |
-| 1 | `feat/wire-verified-security-policy` | see PR | — |
-| 2 | `feat/wire-verified-quota` | pending | — |
+| 1 | `feat/wire-verified-security-policy` | merged, deployed 2026-12-04 | [#4](https://github.com/cyalcala/techwriter-bot/pull/4) |
+| 2 | `feat/wire-verified-quota` | see PR | — |
 | 3 | `feat/wire-verified-artifact-parser` | pending | — |
 | 4 | `feat/wire-verified-rag-chunker` | pending | — |
 | 5 | `feat/wire-rust-document-tools` | pending | — |
@@ -50,6 +50,24 @@ repeat finished slices.
 * Mutation check: 13/13 hand mutations of `policy.ts` killed.
 * Gap: `summarize.ts` and `render-artifact.ts` have CSRF + quota but no Turnstile (the client has no widget). Not
   changed; the RequestGate model covers `/api/chat` only.
+
+### Slice 2: quota (TW-SEC-04)
+
+* `src/lib/verified/quota.ts`: port of `sat_add`, `retry_after_secs`, `quota_step`, plus `validateQuotaConfig`.
+  Domain is non-negative safe integers; `satAdd` clamps at `Number.MAX_SAFE_INTEGER` (u64::MAX is not a JS number).
+* `consumeQuota` validates config and decides through `quotaStep`. **Zero, negative, fractional, NaN or infinite
+  windows throw `RangeError`** (Kani found `window_ms = 0` disables limiting; a NaN window in the old TS never expired).
+* `chat.ts` and `embed.ts` dropped their private per-minute Maps and use `consumeQuota` (memory only, no KV).
+  **Fix:** their 429s now send the real remaining `Retry-After` instead of a fixed 60 s. Their counters are now
+  bounded by `MAX_TRACKED_KEYS` (the old Maps grew until a cleanup interval ran).
+* Parity: 2,432 `quota_step` rows + 14 `retry_after_secs` rows. Seeded property test (2,000 sequences). Mutation 9/9.
+* **Concurrency (separate from the proof).** The proof covers one counter's arithmetic. Inside one isolate the memory
+  step runs before any `await`, so N concurrent requests admit exactly `limit` (tested). Across isolates each has its
+  own counter, so the global admission is up to `limit × isolates`. The opt-in KV backend is a non-atomic
+  get-then-put on eventually consistent KV, so concurrent requests can overshoot by the number that race. It stays
+  opt-in and costs one put per allowed request; Durable Objects would be the atomic option and are not used (free tier).
+* Unchanged on purpose: daily counters in `chat.ts`/`embed.ts` (they count denied requests too); the shared memory
+  cap means a flood of distinct keys can evict older counters (bounded memory beats unbounded Maps).
 
 ## Privacy and budget decisions
 
