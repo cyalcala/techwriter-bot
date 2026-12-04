@@ -33,8 +33,8 @@ repeat finished slices.
 | 1 | `feat/wire-verified-security-policy` | merged, deployed 2026-12-04 | [#4](https://github.com/cyalcala/techwriter-bot/pull/4) |
 | 2 | `feat/wire-verified-quota` | merged, deployed 2026-12-04 | [#5](https://github.com/cyalcala/techwriter-bot/pull/5) |
 | 3 | `feat/wire-verified-artifact-parser` | merged, deployed 2026-12-04 | [#6](https://github.com/cyalcala/techwriter-bot/pull/6) |
-| 4 | `feat/wire-verified-rag-chunker` | see PR | — |
-| 5 | `feat/wire-rust-document-tools` | pending | — |
+| 4 | `feat/wire-verified-rag-chunker` | merged, deployed 2026-12-04 | [#7](https://github.com/cyalcala/techwriter-bot/pull/7) |
+| 5 | `feat/wire-rust-document-tools` | see PR | — |
 | 6 | `feat/math-provider-cascade` | pending | — |
 
 ### Slice 1: security policy (TW-SEC-01..03)
@@ -109,6 +109,17 @@ repeat finished slices.
   non-whitespace, surrogate-safe, `truncated` implies exactly `maxChunks`.
 * Mutation: 6/8 on the port (the 2 survivors, `len <= size` → `<` and `size >= len - start` → `>`, are equivalent:
   both branches give the same value at equality); 9/9 on the loop.
+
+### Slice 5: Rust document tools vs WASM (evaluation, no app change)
+
+* Decision: **no WASM in the app**. Measured in `docs/WASM_EVALUATION.md` (`scripts/bench-wasm.mjs`): +130 KB gzip
+  (+113 % of client JS), 1.7–6.4 ms cold start, +2.3–3.3 MB RSS, and 4–7× slower per call than the shipped TS
+  because of the copy and JSON boundary.
+* Instead, `crates/tw-math-core/tests/parity_linter.rs` pins the Rust reviewer's findings on a 14-case corpus
+  (all ten rules, CRLF, Tagalog/Unicode, indented headings). `src/tests/linter-agreement.test.ts` requires the TS
+  reviewer to match rule, severity, line and message. Both agree today. Mutation 4/4 on `document-review.ts`.
+* The linter, OpenAPI analyser and scanner are tested, not proved. The TS OpenAPI summary parses no YAML and
+  resolves no `$ref`, so the Rust alias-bomb/`$ref` hardening has no TS counterpart to protect.
 
 ## Privacy and budget decisions
 

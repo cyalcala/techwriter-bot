@@ -14,7 +14,7 @@ WASM, and this evaluation adds no endpoint, feature or dependency.
 | Memory | +2.3–3.3 MB RSS | negligible |
 | Markdown review, 25.6 K chars | **1.69–2.03 ms** per call | **0.42–0.44 ms** per call |
 | Artifact parse, 20 KB body | 0.36–0.39 ms | 0.052–0.057 ms |
-| Findings on the same document | identical (13-case corpus, see below) | identical |
+| Findings on the same document | identical (14-case corpus, see below) | identical |
 
 The WASM calls are 4–7× slower because every call copies the text into linear memory and serialises a JSON
 envelope back. The pure Rust work is fast, but the boundary cost is larger than the work.
@@ -24,7 +24,7 @@ envelope back. The pure Rust work is fast, but the boundary cost is larger than 
 * **Agreement test.** `crates/tw-math-core/tests/parity_linter.rs` runs the Rust reviewer over a fixed corpus
   covering all ten rules (headings, fences, empty links, terminology, API endpoints, release notes, CRLF,
   Tagalog/Unicode). `src/tests/linter-agreement.test.ts` checks that the TS reviewer gives the same findings: same
-  rule, severity, line and message. Today both agree on all 13 cases. A rule change on either side now fails CI
+  rule, severity, line and message. Today both agree on all 14 cases. A rule change on either side now fails CI
   until the other side matches.
 * **Hardening reference.** The Rust OpenAPI analyser has a 2 MiB input cap, a 20-alias YAML budget checked before
   parsing (alias-bomb defence), a 200,000-node cap and local-only `$ref` resolution. The TS side does not parse

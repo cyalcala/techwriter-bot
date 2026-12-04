@@ -192,6 +192,25 @@
       ]
     },
     {
+      "name": "indented-headings",
+      "content": "   # A\n\n  ### C\n\n    ## code, not a heading\n\n #  A \n",
+      "terminology": "",
+      "findings": [
+        {
+          "rule": "heading-level-skip",
+          "severity": "warning",
+          "line": 3,
+          "message": "Heading jumps from level 1 to level 3."
+        },
+        {
+          "rule": "duplicate-heading",
+          "severity": "warning",
+          "line": 7,
+          "message": "Heading duplicates the heading on line 1."
+        }
+      ]
+    },
+    {
       "name": "deep-headings",
       "content": "# H1\n\n## H2\n\n### H3\n\n#### H4\n\n##### H5\n\n###### H6\n\n# H1\n\n### Skip\n",
       "terminology": "",

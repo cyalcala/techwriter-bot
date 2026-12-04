@@ -14,7 +14,7 @@ const vectors = JSON.parse(
 
 describe('Rust and TS document reviewers agree', () => {
   it('covers the corpus, including every rule', () => {
-    expect(vectors.cases.length).toBe(13);
+    expect(vectors.cases.length).toBe(14);
     const rules = new Set(vectors.cases.flatMap(c => c.findings.map(f => f.rule)));
     expect(rules.size).toBe(10);
   });

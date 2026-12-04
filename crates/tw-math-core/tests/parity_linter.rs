@@ -25,6 +25,7 @@ fn corpus() -> Vec<(&'static str, String, &'static str)> {
         ("release-notes-ok", "# Release notes v2.1.0 (2026-12-04)\n\n## Breaking changes\n\n- Removed v1. Migration: use /v2.\n".into(), ""),
         ("tagalog-unicode", "# Gabay sa Pag-install\n\n## Mga Hakbang\n\n## Mga hakbang\n\nI-click ang [dito]().\n😀 ñ\n".into(), ""),
         ("crlf", "# A\r\n\r\n### B\r\n".into(), ""),
+        ("indented-headings", "   # A\n\n  ### C\n\n    ## code, not a heading\n\n #  A \n".into(), ""),
         ("deep-headings", (1..=6).map(|i| format!("{} H{}\n\n", "#".repeat(i), i)).collect::<String>() + "# H1\n\n### Skip\n", ""),
     ]
 }
