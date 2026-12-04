@@ -96,6 +96,9 @@ jobs:
             TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
             DEV_IPS: process.env.DEV_IPS,
             STATS_PASSWORD: process.env.STATS_PASSWORD,
+            HEALTH_TOKEN: process.env.HEALTH_TOKEN,
+            TURNSTILE_REQUIRED: process.env.TURNSTILE_REQUIRED,
+            RATE_LIMIT_BACKEND: process.env.RATE_LIMIT_BACKEND,
             SYSTEM_PROMPT: process.env.SYSTEM_PROMPT,
             PERSONA_NAME: process.env.PERSONA_NAME,
             APP_TITLE: process.env.APP_TITLE,
@@ -146,6 +149,9 @@ jobs:
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           DEV_IPS: ${{ secrets.DEV_IPS }}
           STATS_PASSWORD: ${{ secrets.STATS_PASSWORD }}
+          HEALTH_TOKEN: ${{ secrets.HEALTH_TOKEN }}
+          TURNSTILE_REQUIRED: ${{ vars.TURNSTILE_REQUIRED || secrets.TURNSTILE_REQUIRED }}
+          RATE_LIMIT_BACKEND: ${{ vars.RATE_LIMIT_BACKEND || secrets.RATE_LIMIT_BACKEND }}
           SYSTEM_PROMPT: ${{ secrets.SYSTEM_PROMPT }}
           PERSONA_NAME: ${{ vars.PERSONA_NAME || secrets.PERSONA_NAME }}
           APP_TITLE: ${{ vars.APP_TITLE || secrets.APP_TITLE }}

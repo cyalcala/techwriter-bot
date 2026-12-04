@@ -183,12 +183,7 @@ IndexedDB, Cloudflare KV, or Supabase.
 3. Top 3 chunks above 0.3 threshold returned as `[Point 1]`, `[Point 2]`, etc.
 4. Context appended to system prompt with document citation instructions
 
-**Deferred Supabase Schema** (`supabase/schema.sql`, not active in Phase 1 content storage):
-- `notes` table with 384-dimensional `vector` column (matching bge-small-en-v1.5)
-- `entities` table for preferred/avoid terminology (user-level)
-- `links` table for bi-directional wiki-style graph connections
-- `match_notes()` stored function for vector similarity search with session isolation
-- Row Level Security (RLS) policies for anon access
+**Removed Supabase schema:** an unused `supabase/schema.sql` (pgvector tables with open anon RLS policies) was deleted in the security hardening pass. It was never wired into the app; recover it from git history if a durable store is ever designed, and do not reuse its anon policies.
 
 ### 7. Reputation and Access Tier System
 
@@ -512,8 +507,6 @@ src/
 │   └── security.ts            # Turnstile verification utility
 ├── styles/
 │   └── global.css             # Tailwind base + custom properties
-supabase/
-└── schema.sql                 # pgvector RAG schema with RLS policies
 public/
 ├── favicon.svg
 └── workers/

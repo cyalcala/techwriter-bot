@@ -1,17 +1,43 @@
 import type { APIRoute } from 'astro';
 import { env as cfGlobalEnv } from 'cloudflare:workers';
 import { apiError, createRequestId, jsonResponse } from '../../lib/api-response';
+import { checkCSRF } from '../../lib/csrf';
+import { consumeQuota, getClientIp, SUMMARIZE_RATE_LIMIT_PER_MINUTE } from '../../lib/quota';
+import { readEnvKeys } from '../../lib/env-reader';
+import { getRequestLimits } from '../../lib/request-limits';
 
 function loadEnv(locals: any): any {
   const env: any = {};
   try { if (cfGlobalEnv) Object.assign(env, cfGlobalEnv); } catch {}
   try { const r = (locals as any)?.runtime?.env; if (r) for (const [k, v] of Object.entries(r)) { if (v != null && !env[k]) env[k] = v; } } catch {}
+  readEnvKeys(env);
   return env;
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const requestId = createRequestId();
   const env = loadEnv(locals);
+
+  if (!checkCSRF(request)) {
+    return apiError({ requestId, status: 403, code: 'FORBIDDEN', message: 'Request origin is not allowed.' });
+  }
+
+  const quota = await consumeQuota({
+    scope: 'summarize',
+    key: getClientIp(request),
+    limit: SUMMARIZE_RATE_LIMIT_PER_MINUTE,
+    windowMs: 60_000,
+    kv: env.SESSION,
+    env,
+  });
+  if (!quota.allowed) {
+    return apiError({ requestId, status: 429, code: 'RATE_LIMITED', message: 'Too many summarize requests. Please wait and try again.', retryable: true, retryAfter: quota.retryAfter });
+  }
+
+  if (Number(request.headers.get('content-length') || '0') > getRequestLimits(env).maxRequestBodyBytes) {
+    return apiError({ requestId, status: 413, code: 'BODY_TOO_LARGE', message: 'Request body is too large.' });
+  }
+
   if (!env.AI) {
     return apiError({ requestId, status: 503, code: 'AI_BINDING_MISSING', message: 'AI binding not available.', retryable: true });
   }
