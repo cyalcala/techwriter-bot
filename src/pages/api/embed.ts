@@ -5,6 +5,7 @@ import { checkCSRF } from '../../lib/csrf';
 import { isTurnstileRequired, verifyTurnstile } from '../../lib/turnstile';
 import { readEnvKeys } from '../../lib/env-reader';
 import { startCleanupInterval } from '../../lib/runtime-interval';
+import { consumeQuota } from '../../lib/quota';
 
 const MAX_TEXTS_PER_REQUEST = 10;
 const MAX_TEXT_LENGTH = 2000;
@@ -26,15 +27,6 @@ if (typeof setInterval !== 'undefined') {
   }, 300_000);
 }
 
-interface RateLimitEntry { count: number; reset: number; }
-const rateLimits = new Map<string, RateLimitEntry>();
-
-if (typeof setInterval !== 'undefined') {
-  startCleanupInterval(() => {
-    const now = Date.now();
-    rateLimits.forEach((v, k) => { if (now > v.reset) rateLimits.delete(k); });
-  }, 60_000);
-}
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const requestId = createRequestId();
@@ -69,15 +61,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
   }
 
-  const now = Date.now();
-  const rl = rateLimits.get(ip);
-  if (rl && now < rl.reset) {
-    if (rl.count >= MAX_REQUESTS_PER_WINDOW) {
-      return apiError({ requestId, status: 429, code: 'RATE_LIMITED', message: 'Too many embed requests. Wait a minute.', retryable: true, retryAfter: 60 });
-    }
-    rl.count++;
-  } else {
-    rateLimits.set(ip, { count: 1, reset: now + RATE_LIMIT_WINDOW });
+  const quota = await consumeQuota({ scope: 'embed', key: ip, limit: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_LIMIT_WINDOW });
+  if (!quota.allowed) {
+    return apiError({ requestId, status: 429, code: 'RATE_LIMITED', message: 'Too many embed requests. Wait a minute.', retryable: true, retryAfter: quota.retryAfter });
   }
 
   if (!env.AI) {
