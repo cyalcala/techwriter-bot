@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/tw-verified-core", "crates/tw-math-core", "crates/tw-cli", "crates/tw-wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/cyalcala/techwriter-bot"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml_ng = "0.10"
+tw-math-core = { path = "crates/tw-math-core" }
+tw-verified-core = { path = "crates/tw-verified-core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

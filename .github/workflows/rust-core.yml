@@ -1,0 +1,46 @@
+name: Rust core
+
+# Provers (Lean/Aeneas, Kani, Verus, TLC) are heavy and run locally via
+# scripts/verify-formal.sh; CI covers build, lint and tests only.
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - ".github/workflows/rust-core.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install Rust (stable + wasm32 target + clippy)
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default stable
+
+      - name: Tests (workspace)
+        run: cargo test --workspace --locked
+
+      - name: Clippy (deny warnings)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: WebAssembly build check
+        run: cargo check -p tw-wasm --target wasm32-unknown-unknown --locked
+
+      - name: Forbid unsafe code
+        run: |
+          ! grep -rn "unsafe" crates --include=*.rs | grep -v "forbid(unsafe_code)" | grep -v "^[^:]*:[0-9]*:\s*//"
