@@ -154,17 +154,21 @@ fn sat_add_exact() {
     assert!(r >= a && r >= b);
 }
 
+/// Bounded (`ms < 2^32`; CBMC bit-blasts 64-bit division by 1000 very slowly,
+/// the full-width statement is Lean `retry_after_secs_spec`): the result is
+/// `ceil(ms/1000)` with a floor of 1, i.e. `(r-1)*1000 < ms <= r*1000` for
+/// `ms > 0`, and `r == 1` for `ms == 0`.
 #[kani::proof]
 fn retry_after_is_ceiling_with_floor_one() {
     let ms: u64 = kani::any();
+    kani::assume(ms < (1u64 << 32));
     let r = retry_after_secs(ms);
     assert!(r >= 1);
     if ms == 0 {
         assert!(r == 1);
     } else {
-        // r == ceil(ms / 1000), written without products that could overflow
-        assert!(r - 1 == (ms - 1) / 1000);
-        assert!(r - 1 <= ms / 1000);
+        assert!((r - 1) * 1000 < ms);
+        assert!(ms <= r * 1000);
     }
 }
 
@@ -380,7 +384,7 @@ fn step_total_and_depth_safe() {
     }
     // Depth moves by at most one and never wraps.
     if let (State::Body { depth: d0 }, State::Body { depth: d1 }) = (st, next) {
-        assert!(d1 == d0 || d1 == d0 + 1 || d1 + 1 == d0);
+        assert!(d1 == d0 || (d0 < usize::MAX && d1 == d0 + 1) || d1 + 1 == d0);
     }
 }
 

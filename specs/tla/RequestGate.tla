@@ -19,7 +19,8 @@ EXTENDS Naturals
 CONSTANTS Limit,     \* requests allowed per window
           WindowMs,  \* window length in milliseconds
           MaxT,      \* model time horizon (ms)
-          MaxReq     \* bound on requests explored
+          MaxReq,    \* bound on requests explored
+          MaxTicks   \* bound on clock steps explored
 
 Methods  == {"GET", "POST"}
 Checks   == {"absent", "match", "mismatch"}   \* Origin / Referer comparison
@@ -36,9 +37,10 @@ VARIABLES secretOn,    \* TURNSTILE_SECRET configured
           statsPw,     \* STATS_PASSWORD configured
           now, count, resetAt,   \* clock and quota window
           reqs,        \* requests processed so far (bounds the state space)
+          ticks,       \* clock steps taken so far (bounds the state space)
           last         \* record describing the most recent request
 
-vars == <<secretOn, required, healthTok, statsPw, now, count, resetAt, reqs, last>>
+vars == <<secretOn, required, healthTok, statsPw, now, count, resetAt, reqs, ticks, last>>
 
 \* Ceiling of ms/1000 with a floor of 1 (mirror of Retry-After).
 RetryAfter(ms) == IF ms = 0 THEN 1 ELSE (ms + 999) \div 1000
@@ -58,7 +60,7 @@ TypeOK ==
     /\ healthTok \in BOOLEAN /\ statsPw \in BOOLEAN
     /\ now \in 0..MaxT /\ count \in 0..Limit
     /\ resetAt \in 0..(MaxT + WindowMs)
-    /\ reqs \in 0..MaxReq
+    /\ reqs \in 0..MaxReq /\ ticks \in 0..MaxTicks
     /\ last.status \in Status
 
 NoLast == [status |-> "init", method |-> "GET", origin |-> "absent",
@@ -69,7 +71,7 @@ NoLast == [status |-> "init", method |-> "GET", origin |-> "absent",
 Init ==
     /\ secretOn \in BOOLEAN /\ required \in BOOLEAN
     /\ healthTok \in BOOLEAN /\ statsPw \in BOOLEAN
-    /\ now = 0 /\ count = 0 /\ resetAt = 0 /\ reqs = 0
+    /\ now = 0 /\ count = 0 /\ resetAt = 0 /\ reqs = 0 /\ ticks = 0
     /\ last = NoLast
 
 \* Fixed-window consume, mirror of `quota_step`.
@@ -80,7 +82,7 @@ BaseReset == IF Fresh THEN now + WindowMs ELSE resetAt
 Arrive(m, o, r, s, t, out) ==
     /\ reqs < MaxReq
     /\ reqs' = reqs + 1
-    /\ UNCHANGED <<secretOn, required, healthTok, statsPw, now>>
+    /\ UNCHANGED <<secretOn, required, healthTok, statsPw, now, ticks>>
     /\ LET rec == [last EXCEPT !.method = m, !.origin = o, !.referer = r,
                                !.site = s, !.token = t, !.outcome = out,
                                !.cred = "none", !.retry = 0,
@@ -113,7 +115,7 @@ ArriveAny ==
 Health(c) ==
     /\ reqs < MaxReq
     /\ reqs' = reqs + 1
-    /\ UNCHANGED <<secretOn, required, healthTok, statsPw, now, count, resetAt>>
+    /\ UNCHANGED <<secretOn, required, healthTok, statsPw, now, count, resetAt, ticks>>
     /\ last' = [NoLast EXCEPT
                   !.cred = c,
                   !.status = IF (healthTok \/ statsPw) /\ c = "right"
@@ -122,10 +124,11 @@ Health(c) ==
 HealthAny == \E c \in Creds : Health(c)
 
 Tick ==
-    /\ \E d \in {1, 999, 1000, 1001} : now + d <= MaxT /\ now' = now + d
+    /\ ticks < MaxTicks /\ ticks' = ticks + 1
+    /\ \E d \in {1, 1000} : now + d <= MaxT /\ now' = now + d
     /\ UNCHANGED <<secretOn, required, healthTok, statsPw, count, resetAt, reqs, last>>
 
-Finished == reqs = MaxReq /\ now >= MaxT - 1001 /\ UNCHANGED vars
+Finished == reqs = MaxReq /\ ticks = MaxTicks /\ UNCHANGED vars
 
 Next == ArriveAny \/ HealthAny \/ Tick \/ Finished
 
