@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { env as cfGlobalEnv } from 'cloudflare:workers';
 import { apiError, createRequestId, jsonResponse } from '../../lib/api-response';
 import { checkCSRF } from '../../lib/csrf';
+import { isTurnstileRequired, verifyTurnstile } from '../../lib/turnstile';
 import { readEnvKeys } from '../../lib/env-reader';
 import { startCleanupInterval } from '../../lib/runtime-interval';
 
@@ -23,18 +24,6 @@ if (typeof setInterval !== 'undefined') {
     const now = Date.now();
     if (now > dailyEmbedReset) { dailyEmbedCounts.clear(); dailyEmbedReset = now + 86400000; }
   }, 300_000);
-}
-
-async function verifyTurnstileToken(token: string, secret: string): Promise<boolean> {
-  if (!token || !secret) return true;
-  try {
-    const form = new FormData();
-    form.append('secret', secret);
-    form.append('response', token);
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-    const data = await res.json() as any;
-    return !!data.success;
-  } catch { return false; }
 }
 
 interface RateLimitEntry { count: number; reset: number; }
@@ -69,15 +58,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const devIPs = (env.DEV_IPS || '').split(',').map((s: string) => s.trim()).filter(Boolean);
   const isDev = devIPs.includes(ip);
   if (!isDev && env.TURNSTILE_SECRET_KEY) {
-    try {
-      const body = await request.clone().json().catch(() => null);
-      if (body?.turnstileToken) {
-        const ok = await verifyTurnstileToken(body.turnstileToken, env.TURNSTILE_SECRET_KEY);
-        if (!ok) {
-          return apiError({ requestId, status: 403, code: 'CAPTCHA_FAILED', message: 'Verification failed. Please try again.', retryable: true });
-        }
-      }
-    } catch {}
+    // Fail closed: when a token is sent it must verify, and a verification
+    // outage rejects instead of waving the request through. A missing token is
+    // only rejected when TURNSTILE_REQUIRED is on (the shipped client sends none).
+    const body = await request.clone().json().catch(() => null);
+    const token = typeof body?.turnstileToken === 'string' ? body.turnstileToken : '';
+    const ok = await verifyTurnstile(token, env.TURNSTILE_SECRET_KEY, { required: isTurnstileRequired(env), timeoutMs: 5000 });
+    if (!ok) {
+      return apiError({ requestId, status: 403, code: 'CAPTCHA_FAILED', message: 'Verification failed. Please try again.', retryable: true });
+    }
   }
 
   const now = Date.now();

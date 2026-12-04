@@ -21,6 +21,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
+  'Strict-Transport-Security': 'max-age=31536000',
 };
 
 export function applySecurityHeaders(response: Response): Response {

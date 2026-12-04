@@ -22,6 +22,7 @@ import { getRequestLimits, sanitizeChatInput } from '../../lib/request-limits';
 import { kvKey } from '../../lib/kv-prefix';
 import { startCleanupInterval } from '../../lib/runtime-interval';
 import { checkCSRF } from '../../lib/csrf';
+import { isTurnstileRequired, verifyTurnstile } from '../../lib/turnstile';
 import { parseProviderFaultInjection } from '../../lib/provider-fault-injection';
 
 const rateLimits = new Map<string, { count: number; reset: number }>();
@@ -67,21 +68,6 @@ function sanitizeInput(input: any, maxChars: number): any {
   if (Array.isArray(input)) return input.map(item => sanitizeInput(item, maxChars));
   if (input && typeof input === 'object') { const s: any = {}; for (const k of ['role', 'content', 'name']) { if (input[k] != null) s[k] = sanitizeInput(input[k], maxChars); } return s; }
   return input;
-}
-
-async function verifyTurnstile(token: string, secret: string): Promise<boolean> {
-  if (!token || !secret) return true;
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 2000);
-    const formData = new FormData();
-    formData.append('secret', secret);
-    formData.append('response', token);
-    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: formData, signal: ctrl.signal });
-    clearTimeout(t);
-    const d = await r.json() as any;
-    return !!d.success;
-  } catch { return true; }
 }
 
 function isBotUA(ua: string): boolean {
@@ -171,7 +157,7 @@ export const POST: APIRoute = async (ctx) => {
     }
 
     if (env.TURNSTILE_SECRET_KEY) {
-      const ok = await verifyTurnstile(body.turnstileToken, env.TURNSTILE_SECRET_KEY);
+      const ok = await verifyTurnstile(body.turnstileToken, env.TURNSTILE_SECRET_KEY, { required: isTurnstileRequired(env) });
       if (!ok) {
         if (!isDev) rep = updateReputation(rep, 'turnstile_fail');
         return apiError({ requestId: rid, status: 403, code: 'CAPTCHA_FAILED', message: 'Verification failed. Please try again.', retryable: true });
