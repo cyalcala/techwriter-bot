@@ -34,8 +34,8 @@ repeat finished slices.
 | 2 | `feat/wire-verified-quota` | merged, deployed 2026-12-04 | [#5](https://github.com/cyalcala/techwriter-bot/pull/5) |
 | 3 | `feat/wire-verified-artifact-parser` | merged, deployed 2026-12-04 | [#6](https://github.com/cyalcala/techwriter-bot/pull/6) |
 | 4 | `feat/wire-verified-rag-chunker` | merged, deployed 2026-12-04 | [#7](https://github.com/cyalcala/techwriter-bot/pull/7) |
-| 5 | `feat/wire-rust-document-tools` | see PR | — |
-| 6 | `feat/math-provider-cascade` | pending | — |
+| 5 | `feat/wire-rust-document-tools` | merged, deployed 2026-12-04 | [#8](https://github.com/cyalcala/techwriter-bot/pull/8) |
+| 6 | `feat/math-provider-cascade` | see PR | — |
 
 ### Slice 1: security policy (TW-SEC-01..03)
 
@@ -121,6 +121,31 @@ repeat finished slices.
 * The linter, OpenAPI analyser and scanner are tested, not proved. The TS OpenAPI summary parses no YAML and
   resolves no `$ref`, so the Rust alias-bomb/`$ref` hardening has no TS counterpart to protect.
 
+### Slice 6: provider cascade budget (no new kernel)
+
+The router's remaining risks are budget and boundedness, not arithmetic, so no Rust kernel was added.
+`retry_after_secs`/`quota_step` (slice 2) already cover the limiter maths.
+
+* **Fix A (KV budget):** `persistCircuit` wrote `circuit:<id>` to KV after every provider success and failure, and
+  nothing ever read it. Removed. That saves 1 put per provider attempt, so a normal chat goes from about 4 to about
+  3 puts. Circuit state stays in memory as before.
+* **Fix B (bounded failover):** when the global timeout envelope won `Promise.race`, the retry loop kept calling
+  providers in the background, and a late success body was never read. Now an `abandoned` flag and the deadline stop
+  any new provider call or round, provider timeouts are capped at the time left, and a late body is cancelled and
+  not locked to the session. The old 3 s margin (a real 503 beats the timeout envelope) is kept.
+* **Fix C (no paid inference):** `openrouter-fast` (`meta-llama/llama-3.1-8b-instruct`) was marked `freeTier` but is
+  paid ($0.05/M in, $0.08/M out on OpenRouter's public model list, 2026-12-04; no `:free` variant).
+  `isFreeTierEligible` excludes OpenRouter ids without `:free` from every routing path, including an explicit
+  `allowedProviders`. The registry entry is kept; **Cy decides on a free replacement id.**
+* Also fixed in passing: a `forceSticky` route whose locked provider failed returned `null` instead of the
+  unavailable envelope.
+* Tests: `src/tests/provider-router-budget.test.ts` (zero `circuit:` puts on success and on failover; no fetch after
+  abandonment; late body cancelled; OpenRouter never called). Mutation 6/7. The one survivor
+  is a redundant loop guard: `trySingleProvider` checks the same condition with no `await` in between.
+* Remaining KV writes per chat (all read back, so kept): telemetry (`provider-telemetry.ts`), the token counter
+  (`token-counter.ts`) and reputation (`chat.ts`). The judge model is OpenRouter `typesafe/jev-1.13`; check its
+  pricing before relying on it.
+
 ## Privacy and budget decisions
 
 * OpenCode (development only) runs through `oc-tw` (`/workspace/twbot-work-notes/oc-tw`), a wrapper over the shared
@@ -128,6 +153,10 @@ repeat finished slices.
   allowlist (models whose zero-retention is documented on opencode.ai/docs/zen). The shared VFH config is untouched.
 * Models never receive `.env`, `.dev.vars`, secrets, customer documents, conversations or logs (also denied by the
   OpenCode permission rules). Only public repo source, tests and docs.
+* OpenRouter (development only, added 2026-12-04): `openrouter/baidu/ernie-5.5-flash-preview:free` is the last
+  cloud tier (pricing 0 verified on the public model list). Its data policy is unpublished, so it is treated as
+  logged and is **not** in the strict-ZDR profile. `provider.openrouter.whitelist` in `opencode.json` limits the
+  catalog to that one id, and `oc-cascade` refuses any `openrouter/*` id without `:free`.
 * No paid services, no new runtime dependencies.
 
 ## Next commands

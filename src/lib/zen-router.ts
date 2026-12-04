@@ -1,5 +1,4 @@
-import { ZEN_REGISTRY, classifyQuery, getProvidersForRole, type Provider, type ProviderRole } from './providers';
-import { kvKey } from './kv-prefix';
+import { ZEN_REGISTRY, classifyQuery, getProvidersForRole, isFreeTierEligible, type Provider, type ProviderRole } from './providers';
 import { recordProviderTelemetry, type ProviderOutcome } from './provider-telemetry';
 import { getInjectedProviderStatus, type ProviderFaultPolicy } from './provider-fault-injection';
 import { startCleanupInterval } from './runtime-interval';
@@ -75,14 +74,6 @@ let circuitKV: any = null;
 let circuitEnv: Record<string, unknown> = {};
 export function initCircuitKV(kv: any, env: Record<string, unknown> = {}) { circuitKV = kv; circuitEnv = env; }
 
-async function persistCircuit(id: string) {
-  if (!circuitKV) return;
-  try {
-    const c = circuits.get(id);
-    if (c) await circuitKV.put(kvKey(circuitEnv, `circuit:${id}`), JSON.stringify(c), { expirationTtl: 3600 });
-  } catch {}
-}
-
 function isCircuitOpen(id: string): boolean {
   const c = getCircuit(id);
   const now = Date.now();
@@ -96,9 +87,8 @@ function recordFail(id: string, status: number) {
   const c = getCircuit(id);
   c.totalErrors++;
   c.lastStatus = status;
-  if (PERMANENT.has(status)) { c.ejectedUntil = Date.now() + PERMANENT_EJECT_MS; c.permanent = true; persistCircuit(id); return; }
+  if (PERMANENT.has(status)) { c.ejectedUntil = Date.now() + PERMANENT_EJECT_MS; c.permanent = true; return; }
   c.failures.push(Date.now());
-  persistCircuit(id);
 }
 
 function recordSuccess(id: string) {
@@ -107,7 +97,6 @@ function recordSuccess(id: string) {
   c.ejectedUntil = 0;
   c.permanent = false;
   c.requests++;
-  persistCircuit(id);
 }
 
 function recordFailoverEvent(
@@ -289,14 +278,24 @@ export async function routeChat(
   stream: boolean = true,
 ) {
   const role: ProviderRole = classifyQuery(messages, intent);
-  let candidates = getProvidersForRole(role);
+  let candidates = getProvidersForRole(role).filter(isFreeTierEligible);
   if (allowedProviders?.length) {
     const allowedRank = new Map(allowedProviders.map((id, index) => [id, index]));
     candidates = candidates
       .filter(p => allowedRank.has(p.id))
       .sort((a, b) => allowedRank.get(a.id)! - allowedRank.get(b.id)!);
   }
-  if (candidates.length === 0) candidates = getProvidersForRole('fallback').filter(p => !allowedProviders?.length || allowedProviders.includes(p.id));
+  if (candidates.length === 0) {
+    candidates = getProvidersForRole('fallback')
+      .filter(p => !allowedProviders?.length || allowedProviders.includes(p.id))
+      .filter(isFreeTierEligible);
+  }
+
+  const startedAt = Date.now();
+  const globalTimeout = PATH_TIMEOUTS[chatPath] || 25_000;
+  const deadline = startedAt + globalTimeout;
+  const retryDelays = chatPath === 'fast' ? [] : [2000, 5000, 10000];
+  let abandoned = false;
 
   const session = sessionId ? (sessions.get(sessionId) || sessions.set(sessionId, { lockedProviderId: null, turnCount: 0, createdAt: Date.now() }).get(sessionId)!) : null;
 
@@ -339,19 +338,26 @@ export async function routeChat(
   for (const p of candidates) { if (!added.has(p.id)) { ordered.push(p); added.add(p.id); } }
 
   const attempt = async (): Promise<Response> => {
+    if (abandoned || Date.now() >= deadline) return unavailableResponse(metadata, ordered.map(p => p.id));
+
     // When forceSticky is true (artifact requests), lock to session provider and NEVER switch
     if (forceSticky && session?.lockedProviderId) {
       const locked = ordered.find(p => p.id === session!.lockedProviderId);
       if (!locked) {
         const fallback = ordered[0];
-        if (fallback) return trySingleProvider(fallback);
+        if (fallback) {
+          const result = await trySingleProvider(fallback);
+          if (result) return result;
+        }
         return unavailableResponse(metadata, ordered.map(p => p.id));
       }
       // Bypass circuit for forceSticky — session-locked provider always gets a chance
-      return trySingleProvider(locked, true);
+      const result = await trySingleProvider(locked, true);
+      return result || unavailableResponse(metadata, ordered.map(p => p.id));
     }
 
     for (const provider of ordered) {
+      if (abandoned || Date.now() >= deadline) break;
       const isSessionLocked = forceSticky && session?.lockedProviderId === provider.id;
       if (!isSessionLocked && provider.id !== ordered[0]?.id && isCircuitOpen(provider.id)) continue;
 
@@ -363,6 +369,7 @@ export async function routeChat(
   };
 
   async function trySingleProvider(provider: Provider, skipCircuit: boolean = false): Promise<Response | null> {
+    if (abandoned || Date.now() >= deadline) return null;
     if (!skipCircuit && isCircuitOpen(provider.id)) return null;
 
     const requestedOutputTokens = getMaxTokens(provider);
@@ -384,8 +391,17 @@ export async function routeChat(
 
     const start = Date.now();
     try {
-      const maxTimeout = chatPath === 'fast' ? 15_000 : undefined;
+      const existingMaxTimeout = chatPath === 'fast' ? 15_000 : undefined;
+      // At least 1 ms: the guard at the top already returned at/after the deadline,
+      // and 0 would mean "no cap" in callProvider.
+      const remaining = Math.max(1, deadline - Date.now());
+      const maxTimeout = Math.min(existingMaxTimeout ?? provider.timeoutMs, remaining);
       const res = await callProvider(provider, messages, env, requestedOutputTokens, maxTimeout, agenticTools, stream, chatPath !== 'fast');
+      if (abandoned) {
+        // The timeout envelope already went to the client: free the late body.
+        try { await res.body?.cancel(); } catch {}
+        return null;
+      }
       const latency = Date.now() - start;
 
       if (res.ok) {
@@ -410,30 +426,39 @@ export async function routeChat(
     return null;
   }
 
-  const globalTimeout = PATH_TIMEOUTS[chatPath] || 25_000;
-  const retryDelays = chatPath === 'fast' ? [] : [2000, 5000, 10000];
-
   const attemptWithRetry = async (): Promise<Response> => {
-    const start = Date.now();
     let lastResult: Response | null = null;
 
     for (let round = 0; round <= retryDelays.length; round++) {
-      if (Date.now() - start > globalTimeout - 3000) break;
+      // Keep the old 3 s margin so a real 503 envelope beats the timeout envelope.
+      if (abandoned || Date.now() - startedAt > globalTimeout - 3000) break;
 
       const result = await attempt();
+      if (abandoned) return result;
       if (result.status !== 503) return result;
 
       lastResult = result;
 
       if (round < retryDelays.length) {
+        if (abandoned || Date.now() >= deadline) break;
         await new Promise(r => setTimeout(r, retryDelays[round]));
       }
     }
 
+    if (abandoned || Date.now() >= deadline) return lastResult || unavailableResponse(metadata, ordered.map(p => p.id));
     return lastResult || attempt();
   };
 
-  return Promise.race([attemptWithRetry(), new Promise<Response>(r => setTimeout(() => r(timeoutResponse()), globalTimeout))]);
+  // When the timeout wins, `abandoned` stops any further provider call or retry
+  // round, so total calls are bounded by providers x rounds AND by the deadline.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<Response>(r => {
+    timer = setTimeout(() => {
+      abandoned = true;
+      r(timeoutResponse());
+    }, globalTimeout);
+  });
+  return Promise.race([attemptWithRetry().finally(() => clearTimeout(timer)), timeout]);
 }
 
 export function getCircuitDiagnostics() {
