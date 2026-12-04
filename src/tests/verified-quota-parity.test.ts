@@ -104,6 +104,7 @@ describe('quota_step properties (seeded LCG)', () => {
 
   it('never allows more than limit per window, and every denial has a truthful Retry-After', () => {
     const rand = lcg(0x5eed1234);
+    const failures: string[] = [];
     for (let sequence = 0; sequence < 2000; sequence++) {
       const limit = 1 + Math.floor(rand() * 10);
       const windowMs = 1 + Math.floor(rand() * 60_000);
@@ -122,23 +123,17 @@ describe('quota_step properties (seeded LCG)', () => {
           allowedInWindow = 0;
         }
 
-        expect(Number.isNaN(decision.retryAfterSecs)).toBe(false);
-        expect(Number.isFinite(decision.retryAfterSecs)).toBe(true);
-        expect(Number.isNaN(window.count)).toBe(false);
-        expect(Number.isNaN(window.resetAt)).toBe(false);
-
-        if (decision.allowed) {
-          allowedInWindow++;
-          expect(allowedInWindow, `sequence=${sequence} step=${step}`).toBeLessThanOrEqual(limit);
-          expect(decision.retryAfterSecs).toBe(0);
-        } else {
-          expect(decision.retryAfterSecs).toBeGreaterThanOrEqual(1);
-          expect(decision.retryAfterSecs).toBe(
-            Math.max(1, Math.ceil((decision.window.resetAt - now) / 1000)),
-          );
-        }
+        // Plain checks (one expect at the end) keep 60k steps fast on CI runners.
+        const ok = Number.isFinite(decision.retryAfterSecs)
+          && Number.isFinite(window.count) && Number.isFinite(window.resetAt)
+          && (decision.allowed
+            ? ++allowedInWindow <= limit && decision.retryAfterSecs === 0
+            : decision.retryAfterSecs >= 1
+              && decision.retryAfterSecs === Math.max(1, Math.ceil((decision.window.resetAt - now) / 1000)));
+        if (!ok && failures.length < 5) failures.push(`sequence=${sequence} step=${step}`);
       }
     }
+    expect(failures).toEqual([]);
   });
 });
 
