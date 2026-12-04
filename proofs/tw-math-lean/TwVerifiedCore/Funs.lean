@@ -532,7 +532,7 @@ def chunker.window_count
   else ok 0#usize
 
 /-- [tw_verified_core::chunker::window_at]:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 53:0-62:1
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 53:0-66:1
     Visibility: public -/
 def chunker.window_at
   (len : Std.Usize) (size : Std.Usize) (overlap : Std.Usize) (i : Std.Usize) :
@@ -551,7 +551,7 @@ def chunker.window_at
          ok (start, «end»)
 
 /-- [tw_verified_core::chunker::chunk_windows]: loop body 0:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 69:4-72:5
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 73:4-76:5
     Visibility: public -/
 @[rust_loop_body]
 def chunker.chunk_windows_loop.body
@@ -569,7 +569,7 @@ def chunker.chunk_windows_loop.body
   else ok (done out)
 
 /-- [tw_verified_core::chunker::chunk_windows]: loop 0:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 69:4-72:5
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 73:4-76:5
     Visibility: public -/
 @[rust_loop]
 def chunker.chunk_windows_loop
@@ -583,7 +583,7 @@ def chunker.chunk_windows_loop
     (out, i)
 
 /-- [tw_verified_core::chunker::chunk_windows]:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 65:0-74:1
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 69:0-78:1
     Visibility: public -/
 def chunker.chunk_windows
   (len : Std.Usize) (size : Std.Usize) (overlap : Std.Usize) :
@@ -594,7 +594,7 @@ def chunker.chunk_windows
     × Std.Usize)) 0#usize
 
 /-- [tw_verified_core::chunker::next_start]:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 81:0-87:1
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 85:0-91:1
     Visibility: public -/
 def chunker.next_start
   (start : Std.Usize) («end» : Std.Usize) (overlap : Std.Usize) :
@@ -609,7 +609,7 @@ def chunker.next_start
   else ok «end»
 
 /-- [tw_verified_core::chunker::choose_end]: loop body 0:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 94:4-100:5
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 98:4-104:5
     Visibility: public -/
 @[rust_loop_body]
 def chunker.choose_end_loop.body
@@ -632,7 +632,7 @@ def chunker.choose_end_loop.body
   else ok (done best)
 
 /-- [tw_verified_core::chunker::choose_end]: loop 0:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 94:4-100:5
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 98:4-104:5
     Visibility: public -/
 @[rust_loop]
 def chunker.choose_end_loop
@@ -646,7 +646,7 @@ def chunker.choose_end_loop
     (best, i)
 
 /-- [tw_verified_core::chunker::choose_end]:
-    Source: 'crates/tw-verified-core/src/chunker.rs', lines 91:0-102:1
+    Source: 'crates/tw-verified-core/src/chunker.rs', lines 95:0-106:1
     Visibility: public -/
 @[reducible]
 def chunker.choose_end
@@ -1097,7 +1097,7 @@ def policy.pick_health_secret
     else ok policy.HealthSecret.None
 
 /-- [tw_verified_core::policy::health_deep_allowed]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 162:0-167:1
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 162:0-171:1
     Visibility: public -/
 def policy.health_deep_allowed
   (secret : policy.HealthSecret) (credential_present : Bool)
@@ -1114,35 +1114,35 @@ def policy.health_deep_allowed
        else ok false
 
 /-- [tw_verified_core::policy::{impl core::clone::Clone for tw_verified_core::policy::Window}::clone]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:9-174:14
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:9-178:14
     Visibility: public -/
 def policy.Window.Insts.CoreCloneClone.clone
   (self : policy.Window) : Result policy.Window := do
   ok self
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::clone::Clone for tw_verified_core::policy::Window}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:9-174:14 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:9-178:14 -/
 @[reducible]
 def policy.Window.Insts.CoreCloneClone : core.clone.Clone policy.Window := {
   clone := policy.Window.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::marker::Copy for tw_verified_core::policy::Window}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:16-174:20 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:16-178:20 -/
 @[reducible]
 def policy.Window.Insts.CoreMarkerCopy : core.marker.Copy policy.Window := {
   cloneInst := policy.Window.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::marker::StructuralPartialEq for tw_verified_core::policy::Window}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:22-174:31 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:22-178:31 -/
 @[reducible]
 def policy.Window.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq policy.Window := {
 }
 
 /-- [tw_verified_core::policy::{impl core::cmp::PartialEq<tw_verified_core::policy::Window> for tw_verified_core::policy::Window}::eq]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:22-174:31
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:22-178:31
     Visibility: public -/
 def policy.Window.Insts.CoreCmpPartialEqWindow.eq
   (self : policy.Window) (other : policy.Window) : Result Bool := do
@@ -1151,7 +1151,7 @@ def policy.Window.Insts.CoreCmpPartialEqWindow.eq
   else ok false
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::cmp::PartialEq<tw_verified_core::policy::Window> for tw_verified_core::policy::Window}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:22-174:31 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:22-178:31 -/
 @[reducible]
 def policy.Window.Insts.CoreCmpPartialEqWindow : core.cmp.PartialEq
   policy.Window policy.Window := {
@@ -1159,14 +1159,14 @@ def policy.Window.Insts.CoreCmpPartialEqWindow : core.cmp.PartialEq
 }
 
 /-- [tw_verified_core::policy::{impl core::cmp::Eq for tw_verified_core::policy::Window}::assert_fields_are_eq]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:33-174:35
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:33-178:35
     Visibility: public -/
 def policy.Window.Insts.CoreCmpEq.assert_fields_are_eq
   (self : policy.Window) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::cmp::Eq for tw_verified_core::policy::Window}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 174:33-174:35 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 178:33-178:35 -/
 @[reducible]
 def policy.Window.Insts.CoreCmpEq : core.cmp.Eq policy.Window := {
   partialEqInst := policy.Window.Insts.CoreCmpPartialEqWindow
@@ -1174,14 +1174,14 @@ def policy.Window.Insts.CoreCmpEq : core.cmp.Eq policy.Window := {
 }
 
 /-- [tw_verified_core::policy::{impl core::clone::Clone for tw_verified_core::policy::QuotaDecision}::clone]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:9-181:14
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:9-185:14
     Visibility: public -/
 def policy.QuotaDecision.Insts.CoreCloneClone.clone
   (self : policy.QuotaDecision) : Result policy.QuotaDecision := do
   ok self
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::clone::Clone for tw_verified_core::policy::QuotaDecision}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:9-181:14 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:9-185:14 -/
 @[reducible]
 def policy.QuotaDecision.Insts.CoreCloneClone : core.clone.Clone
   policy.QuotaDecision := {
@@ -1189,7 +1189,7 @@ def policy.QuotaDecision.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::marker::Copy for tw_verified_core::policy::QuotaDecision}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:16-181:20 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:16-185:20 -/
 @[reducible]
 def policy.QuotaDecision.Insts.CoreMarkerCopy : core.marker.Copy
   policy.QuotaDecision := {
@@ -1197,14 +1197,14 @@ def policy.QuotaDecision.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::marker::StructuralPartialEq for tw_verified_core::policy::QuotaDecision}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:22-181:31 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:22-185:31 -/
 @[reducible]
 def policy.QuotaDecision.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq policy.QuotaDecision := {
 }
 
 /-- [tw_verified_core::policy::{impl core::cmp::PartialEq<tw_verified_core::policy::QuotaDecision> for tw_verified_core::policy::QuotaDecision}::eq]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:22-181:31
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:22-185:31
     Visibility: public -/
 def policy.QuotaDecision.Insts.CoreCmpPartialEqQuotaDecision.eq
   (self : policy.QuotaDecision) (other : policy.QuotaDecision) :
@@ -1218,7 +1218,7 @@ def policy.QuotaDecision.Insts.CoreCmpPartialEqQuotaDecision.eq
   else ok false
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::cmp::PartialEq<tw_verified_core::policy::QuotaDecision> for tw_verified_core::policy::QuotaDecision}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:22-181:31 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:22-185:31 -/
 @[reducible]
 def policy.QuotaDecision.Insts.CoreCmpPartialEqQuotaDecision :
   core.cmp.PartialEq policy.QuotaDecision policy.QuotaDecision := {
@@ -1226,14 +1226,14 @@ def policy.QuotaDecision.Insts.CoreCmpPartialEqQuotaDecision :
 }
 
 /-- [tw_verified_core::policy::{impl core::cmp::Eq for tw_verified_core::policy::QuotaDecision}::assert_fields_are_eq]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:33-181:35
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:33-185:35
     Visibility: public -/
 def policy.QuotaDecision.Insts.CoreCmpEq.assert_fields_are_eq
   (self : policy.QuotaDecision) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [tw_verified_core::policy::{impl core::cmp::Eq for tw_verified_core::policy::QuotaDecision}]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 181:33-181:35 -/
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 185:33-185:35 -/
 @[reducible]
 def policy.QuotaDecision.Insts.CoreCmpEq : core.cmp.Eq policy.QuotaDecision
   := {
@@ -1243,7 +1243,7 @@ def policy.QuotaDecision.Insts.CoreCmpEq : core.cmp.Eq policy.QuotaDecision
 }
 
 /-- [tw_verified_core::policy::sat_add]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 190:0-196:1
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 194:0-200:1
     Visibility: public -/
 def policy.sat_add (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   let i ← core.num.U64.MAX - b
@@ -1252,7 +1252,7 @@ def policy.sat_add (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   else a + b
 
 /-- [tw_verified_core::policy::retry_after_secs]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 199:0-207:1
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 203:0-211:1
     Visibility: public -/
 def policy.retry_after_secs (ms : Std.U64) : Result Std.U64 := do
   let whole ← ms / 1000#u64
@@ -1265,7 +1265,7 @@ def policy.retry_after_secs (ms : Std.U64) : Result Std.U64 := do
   else ok rounded
 
 /-- [tw_verified_core::policy::quota_step]:
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 216:0-235:1
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 220:0-251:1
     Visibility: public -/
 def policy.quota_step
   (w : policy.Window) (now : Std.U64) (limit : Std.U64) (window_ms : Std.U64) :

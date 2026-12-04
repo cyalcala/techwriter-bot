@@ -128,14 +128,14 @@ inductive policy.HealthSecret where
 | StatsPassword : policy.HealthSecret
 
 /-- [tw_verified_core::policy::Window]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 175:0-178:1
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 179:0-182:1
     Visibility: public -/
 structure policy.Window where
   count : Std.U64
   reset_at : Std.U64
 
 /-- [tw_verified_core::policy::QuotaDecision]
-    Source: 'crates/tw-verified-core/src/policy.rs', lines 182:0-187:1
+    Source: 'crates/tw-verified-core/src/policy.rs', lines 186:0-191:1
     Visibility: public -/
 structure policy.QuotaDecision where
   allowed : Bool
