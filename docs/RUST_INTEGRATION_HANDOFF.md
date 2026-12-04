@@ -32,8 +32,8 @@ repeat finished slices.
 | --- | --- | --- | --- |
 | 1 | `feat/wire-verified-security-policy` | merged, deployed 2026-12-04 | [#4](https://github.com/cyalcala/techwriter-bot/pull/4) |
 | 2 | `feat/wire-verified-quota` | merged, deployed 2026-12-04 | [#5](https://github.com/cyalcala/techwriter-bot/pull/5) |
-| 3 | `feat/wire-verified-artifact-parser` | see PR | — |
-| 4 | `feat/wire-verified-rag-chunker` | pending | — |
+| 3 | `feat/wire-verified-artifact-parser` | merged, deployed 2026-12-04 | [#6](https://github.com/cyalcala/techwriter-bot/pull/6) |
+| 4 | `feat/wire-verified-rag-chunker` | see PR | — |
 | 5 | `feat/wire-rust-document-tools` | pending | — |
 | 6 | `feat/math-provider-cascade` | pending | — |
 
@@ -86,6 +86,29 @@ repeat finished slices.
   the Rust header parser does not. TS behaviour is kept. `flush()` still shows an unclosed artifact at end of
   stream; Rust reports the same artifact with `complete = false`.
 * Not added: a body-size cap. Rust caps at 4 MiB; TS bodies are bounded by the provider `max_tokens` (≤ 4,096).
+
+### Slice 4: RAG chunk windows (TW-MATH-04)
+
+* `src/lib/verified/chunker.ts`: port of `params_valid`, `stride`, `window_count`, `window_at`, `chunk_windows`,
+  `next_start`, `choose_end`. Only this window arithmetic is proved. The adaptive loop (paragraph, newline, space
+  cuts and surrogate handling) is property-tested, not proved.
+* `rag-client.ts`: the loop moved into an exported pure `chunkSpans(text, size, overlap, max)`; `chunkDocument`
+  maps spans to chunks exactly as before (text, filename, lines, heading).
+* **Fix (chunk spam):** the old advance `end - start >= overlap ? end - overlap : end` did not move when a paragraph
+  cut made a window exactly `overlap` long. The loop re-emitted that chunk until `maxChunks` (up to 500 duplicate
+  chunks, each one an embedding call). `nextStart` uses a strict `>` and always advances. In a seeded corpus of 400
+  random documents, 168 hit this case with the old loop.
+* **Fix (hang):** `chunkSize <= 0` or NaN never advanced (infinite loop in the browser tab). Parameters are now
+  normalised (non-finite size → 700, overlap → 120, overlap clamped to `size - 1`, `maxChunks` to a non-negative
+  integer) so the proved preconditions hold. Otherwise it throws `RangeError`, which cannot happen.
+* **Fix (Unicode):** windows never split a UTF-16 surrogate pair (emoji, rare CJK), so no chunk holds a lone
+  surrogate. A single astral character may exceed the size by one code unit.
+* Behaviour preserved: on the 232 non-stalling documents in the corpus, the spans are identical to the old loop's.
+* Parity: 2,790 window rows, 539 `next_start` rows, 440 `choose_end` rows. Property test with 600 seeded texts
+  (Tagalog, emoji, ZWJ, CJK, CRLF, size 1–50, overlap 0–60): terminates, ordered, contiguous, covers all
+  non-whitespace, surrogate-safe, `truncated` implies exactly `maxChunks`.
+* Mutation: 6/8 on the port (the 2 survivors, `len <= size` → `<` and `size >= len - start` → `>`, are equivalent:
+  both branches give the same value at equality); 9/9 on the loop.
 
 ## Privacy and budget decisions
 
