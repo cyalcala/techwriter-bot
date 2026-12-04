@@ -57,6 +57,9 @@ export const ZEN_REGISTRY: Provider[] = [
     name: 'openrouter',
     role: 'fallback',
     endpoint: 'https://openrouter.ai/api/v1',
+    // Paid model: the public /api/v1/models list on 2026-12-04 prices
+    // meta-llama/llama-3.1-8b-instruct at $0.05/M input and $0.08/M output,
+    // and there is no :free variant. Eligibility gating keeps it unreachable.
     model: 'meta-llama/llama-3.1-8b-instruct',
     timeoutMs: 10000,
     freeTier: true,
@@ -100,6 +103,11 @@ export function getProvidersForRole(role: ProviderRole): Provider[] {
     }
   }
   return selected;
+}
+
+/** Free-tier gate for routing: OpenRouter models must be `:free` ids (2026-12-04: openrouter-fast is paid). */
+export function isFreeTierEligible(p: Provider): boolean {
+  return p.freeTier && (p.name !== 'openrouter' || p.model.endsWith(':free'));
 }
 
 export function getProvider(id: string): Provider | undefined {
