@@ -82,4 +82,5 @@ mutating the Verus mirrors produced `postcondition not satisfied`.
   (`next_start`, `choose_end`) and the closed-form windows. The loop itself is covered by proptests.
 * Parsers (OpenAPI, markdown linter, byte scanner) are tested, not proved.
 * The Verus files are hand-synchronised mirrors.
+* RAG heading lookup mirrors the TypeScript behaviour (a `# comment` inside a fenced block counts as a heading).
 * TLC models are bounded; Kani harnesses are bounded where noted.
